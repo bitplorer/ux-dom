@@ -20,7 +20,6 @@ import json
 import random
 import re
 import subprocess
-import sys
 import unittest
 from pathlib import Path
 
@@ -181,10 +180,7 @@ class TestTreeConstructionBrowser(unittest.TestCase):
         self.assertEqual(wrong, [])
 
     def test_sanitized_output_parses_to_the_same_dom(self):
-        # shortcut: Chromium's renderer crashes ("Target crashed") on DEEP on
-        # Windows; DEEP still runs on Linux and macOS. Upgrade: bisect the snippet.
-        deep = [] if sys.platform == "win32" else DEEP
-        snippets = CORPUS + deep + _fuzz()
+        snippets = CORPUS + DEEP + _fuzz()
         # A tag off the allowlist (``rb``, ``mi``, …) is unwrapped, which
         # changes the DOM on purpose: keep strings of allowlisted tags only.
         kept = [s for s in snippets if _names(s) <= _ALLOWED_TAGS]
