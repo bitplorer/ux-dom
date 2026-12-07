@@ -74,14 +74,15 @@ def include(f):
 
 def system(argv, data=None):
     """
-    pipes the output of a program; ``argv`` is a program and its arguments,
-    never a shell string
+    pipes data through a program given as an argv list, never a shell.
+    On Windows a .bat/.cmd argv[0] still goes through cmd.exe: keep untrusted
+    arguments away from those.
     """
     import subprocess
 
     if isinstance(argv, (str, bytes)):
         raise TypeError("system() takes an argv list, not a shell string")
-    out = subprocess.run(argv,input=data, stdout=subprocess.PIPE).stdout
+    out = subprocess.run(argv, input=data, stdout=subprocess.PIPE).stdout
     return out.decode("utf8")
 
 

@@ -19,6 +19,7 @@
    "tests/07_resilience/test_attr_escape_isolation.py",
    "tests/07_resilience/test_attr_name_validation.py",
    "tests/07_resilience/test_boolean_attributes.py",
+   "tests/07_resilience/test_cross_os_io.py",
    "tests/07_resilience/test_css_node_context.py",
    "tests/07_resilience/test_css_value_injection.py",
    "tests/07_resilience/test_foreign_breakout.py",
@@ -388,7 +389,7 @@
     "signature": "(attribute, value, tag='')"
    },
    "system": {
-    "doc": "pipes the output of a program; ``argv`` is a program and its arguments,",
+    "doc": "pipes data through a program given as an argv list, never a shell.",
     "kind": "function",
     "public": true,
     "signature": "(argv, data=None)"

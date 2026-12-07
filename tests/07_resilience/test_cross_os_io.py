@@ -12,19 +12,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# Outside ASCII and outside cp1252, so a locale codec cannot round-trip it.
-PAYLOAD = "ünï 日本 ✓"
-
 # Runs in a child with UTF-8 mode off and a non-UTF-8 locale (C on POSIX,
-# cp1252 on a Western Windows), so any open() without encoding= breaks.
+# cp1252 on a Western Windows), so any open() without encoding= breaks. The
+# payload is outside ASCII and cp1252; it stays escaped so argv is ASCII.
 CHILD = textwrap.dedent(
-    """
+    r"""
     import sys
     from pathlib import Path
     from ux_dom import Component
     from ux_dom.dom import div, include
 
-    payload, tmp = sys.argv[1], Path(sys.argv[2])
+    payload, tmp = "ünï 日本 ✓", Path(sys.argv[1])
 
     page = tmp / "page.html"
     div(payload).save(file_or_dir=page)
@@ -58,7 +56,7 @@ class TestUtf8FileIO(unittest.TestCase):
         }
         with tempfile.TemporaryDirectory() as tmp:
             proc = subprocess.run(
-                [sys.executable, "-c", CHILD, PAYLOAD, tmp],
+                [sys.executable, "-c", CHILD, tmp],
                 env=env,
                 capture_output=True,
                 encoding="utf-8",
