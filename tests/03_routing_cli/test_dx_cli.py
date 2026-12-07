@@ -123,7 +123,7 @@ class TestCliEntry(unittest.TestCase):
             [sys.executable, "-m", "ux_dom.cli.cli", "--help"],
             cwd=str(ROOT),
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             env={**os.environ, "PYTHONPATH": str(ROOT / "src") + os.pathsep + str(ROOT)},
             timeout=30,
         )
@@ -138,7 +138,7 @@ class TestCliEntry(unittest.TestCase):
                 ],
                 cwd=str(ROOT),
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
                 env={**os.environ, "PYTHONPATH": str(ROOT / "src") + os.pathsep + str(ROOT)},
                 timeout=30,
             )
