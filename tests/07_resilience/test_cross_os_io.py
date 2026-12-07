@@ -22,7 +22,7 @@ CHILD = textwrap.dedent(
     from ux_dom import Component
     from ux_dom.dom import div, include
 
-    payload, tmp = "ünï 日本 ✓", Path(sys.argv[1])
+    payload, tmp = "\xfcn\xef \u65e5\u672c \u2713", Path(sys.argv[1])
 
     page = tmp / "page.html"
     div(payload).save(file_or_dir=page)

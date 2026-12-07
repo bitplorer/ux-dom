@@ -124,7 +124,7 @@ class TestCliEntry(unittest.TestCase):
             cwd=str(ROOT),
             capture_output=True,
             encoding="utf-8",
-            env={**os.environ, "PYTHONPATH": str(ROOT / "src") + os.pathsep + str(ROOT)},
+            env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONPATH": str(ROOT / "src") + os.pathsep + str(ROOT)},
             timeout=30,
         )
         # typer may use different module path
@@ -139,7 +139,7 @@ class TestCliEntry(unittest.TestCase):
                 cwd=str(ROOT),
                 capture_output=True,
                 encoding="utf-8",
-                env={**os.environ, "PYTHONPATH": str(ROOT / "src") + os.pathsep + str(ROOT)},
+                env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONPATH": str(ROOT / "src") + os.pathsep + str(ROOT)},
                 timeout=30,
             )
             out = proc.stdout + proc.stderr
