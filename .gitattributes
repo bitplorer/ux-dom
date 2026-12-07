@@ -1,0 +1,2 @@
+# LF everywhere: scripts/codemap.py hashes its own bytes into index.json.
+* text=auto eol=lf
