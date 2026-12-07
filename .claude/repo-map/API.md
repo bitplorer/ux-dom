@@ -13,7 +13,7 @@ Public, internal and external API. Paths under `src/ux_dom/` unless stated.
   dom/src/* (`Tags`, single/double tags and templates, `StyleTags`,
   `PlaceholderTag` ext.py:48; CSS tags csstags.py:10; SVG and HTML tags; `dom_tag`,
   `attr`, `get_current` dom_tag.py:28; `StringToHTML`, `defHTML` html_string.py:56;
-  dom_util `__all__` dom/src/utils/dom_util.py:35-63 incl. `include`, `system`,
+  dom_util `__all__` dom/src/utils/dom_util.py:35-63 incl. `include`, `system` (removed by #142),
   `escape`, `raw`, `lazy`, `safe_attr_value`). Explicit seam: `Component`,
   `dom_tag`, `escape`, `raw` (dom/__init__.py:36-38).
 - `Tags.save(file_name, folder_name, current_dir, file_or_dir)` (dom/src/ext.py:962):

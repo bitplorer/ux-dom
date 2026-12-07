@@ -70,7 +70,9 @@ Check: `git diff --name-only 23dcbe1..HEAD`.
    tests/07_resilience/test_extras_match_imports.py).
 4. Codemap layers and layer rules (pyproject.toml:166-195): `dom` may import only `support`;
    allowed cycle `dom_tag <-> utils.dom_util` (pyproject.toml:146).
-5. Docs: nested paths only, relative markdown links must resolve
+5. The HTML sanitizer is the main security boundary; its browser-parity proof is
+   the Chromium round-trip suite (RISKS.md, "Security boundary").
+6. Docs: nested paths only, relative markdown links must resolve
    (tests/04_production/test_docs_integrity.py:56-78).
 
 ## Module list: src/ux_dom
@@ -121,6 +123,9 @@ Document.mount(app): Csp middleware + require_safe_static    :339-365
 
 ## OS-specific code
 <!-- mapped: 23dcbe1 | paths: src/ux_dom/**, tests/**, scripts/**, .github/workflows/** -->
+
+State at 23dcbe1. #142 fixes every item below except `/tmp` and quality.sh
+(see RISKS.md R1-R4).
 
 - No `.gitattributes`: Windows autocrlf checks out CRLF; `codemap.py`'s generator
   hash is a raw-byte sha256 of itself (scripts/codemap.py:236-240), so the
