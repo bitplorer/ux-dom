@@ -3,6 +3,7 @@
 Orientation for humans and agents continuing this package.
 
 **First-time:** [START_HERE.md](START_HERE.md). **Map:** [docs/INDEX.md](docs/INDEX.md).
+**Repo map:** read `.claude/repo-map/` before changing code; re-map sections whose paths changed since the stamp.
 
 Read [START_HERE.md](START_HERE.md) then [docs/INDEX.md](docs/INDEX.md) then
 [docs/internals/SYSTEM.md](docs/internals/SYSTEM.md).
