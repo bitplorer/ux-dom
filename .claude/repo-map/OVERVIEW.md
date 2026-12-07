@@ -88,7 +88,7 @@ Check: `git diff --name-only 23dcbe1..HEAD`.
 | `dom/src/component.py` | `Component(ext.Tags)`, `Fragment`, `MergeClassAttribute`, `ReactiveComponent`, markdown kwarg, `from_file` (:70,393,421,599) |
 | `dom/src/htmltags.py`, `svgtags.py`, `csstags.py`, `jinjatags.py` | Tag classes; Jinja via SandboxedEnvironment (jinjatags.py:205) |
 | `dom/src/parse_html.py`, `html_string.py` | HTML parser to AST, `StringToHTML`, `defHTML`, `_sanitized_html` (html_string.py:714,934,969) |
-| `dom/src/utils/dom_util.py` | escape/raw/attr checks, URL safety; `include` (:66) and `system` (:77) helpers |
+| `dom/src/utils/dom_util.py` | escape/raw/attr checks, URL safety; `include` (:66) helper; `system` (:77) is removed by #142 |
 | `dom/src/concurrency.py`, `concurrency.py` | `render_parallel`, tree locks, env-tuned pool |
 | `plugins/csp.py` | Nonce, `CspMiddleware` (:507), `Csp` plugin (:568), `stamp_tree`/`stamp_nonce` (:198,235) |
 | `plugins/safe_static.py`, `package_static.py`, `runtime.py` | Exact-path static routes, package resources, XElement / Channel runtimes |
@@ -132,7 +132,7 @@ State at 23dcbe1. #142 fixes every item below except `/tmp` and quality.sh
   committed `index.json` mismatches on Windows.
 - Files opened without `encoding=` (locale codec, cp1252 on Windows):
   dom/src/ext.py:1009,1012,1015; dom/src/component.py:390; dom/src/utils/dom_util.py:71.
-- `dom_util.system` uses `shell=True` (dom/src/utils/dom_util.py:83).
+- `dom_util.system` uses `shell=True` (dom/src/utils/dom_util.py:83); #142 removes it.
 - Tests replacing the whole env (drop SYSTEMROOT): tests/07_resilience/test_f16_ux_valio_elements.py:50-57,
   tests/07_resilience/test_htmx_alpine_opt_in.py:26-33.
 - `test_help_lists_commands` decodes child output with the locale codec
