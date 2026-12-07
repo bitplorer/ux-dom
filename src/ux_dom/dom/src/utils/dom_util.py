@@ -34,7 +34,6 @@ from ux_dom.dom.src.dom_tag import dom_tag
 
 __all__ = [
     "include",
-    "system",
     "escape",
     "escape_attr_minimal",
     "InvalidAttributeName",
@@ -68,21 +67,8 @@ def include(f):
     includes the contents of a file on disk.
     takes a filename
     """
-    fl = open(f, "r")
-    data = fl.read()
-    fl.close()
-    return raw(data)
-
-
-def system(cmd, data=None):
-    """
-    pipes the output of a program
-    """
-    import subprocess
-
-    s = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stdin=subprocess.PIPE)
-    out, err = s.communicate(data)
-    return out.decode("utf8")
+    with open(f, encoding="utf-8") as fl:
+        return raw(fl.read())
 
 
 _CTRL_ATTR = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")

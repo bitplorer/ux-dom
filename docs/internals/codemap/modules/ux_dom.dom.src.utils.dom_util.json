@@ -19,6 +19,7 @@
    "tests/07_resilience/test_attr_escape_isolation.py",
    "tests/07_resilience/test_attr_name_validation.py",
    "tests/07_resilience/test_boolean_attributes.py",
+   "tests/07_resilience/test_cross_os_io.py",
    "tests/07_resilience/test_css_node_context.py",
    "tests/07_resilience/test_css_value_injection.py",
    "tests/07_resilience/test_foreign_breakout.py",
@@ -58,11 +59,7 @@
    "type_checking": []
   },
   "imports_external": {
-   "function_level": {
-    "stdlib": [
-     "subprocess"
-    ]
-   },
+   "function_level": {},
    "module_level": {
     "stdlib": [
      "html",
@@ -108,7 +105,6 @@
    "neutralize_raw_text",
    "raw",
    "safe_attr_value",
-   "system",
    "unescape",
    "url_escape",
    "url_unescape"
@@ -386,12 +382,6 @@
     "kind": "function",
     "public": true,
     "signature": "(attribute, value, tag='')"
-   },
-   "system": {
-    "doc": "pipes the output of a program",
-    "kind": "function",
-    "public": true,
-    "signature": "(cmd, data=None)"
    },
    "unescape": {
     "doc": "unescapes html entities. the opposite of escape.",

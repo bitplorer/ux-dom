@@ -1942,6 +1942,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.claims:
         doc = Path(args.claims)
+        if doc.is_absolute():
+            # macOS /var -> /private/var, Windows 8.3 temp names
+            doc = doc.resolve()
         if doc.is_absolute() and doc.is_relative_to(cfg.root):
             doc = doc.relative_to(cfg.root)
         key = Path(os.path.normpath(doc)).as_posix()

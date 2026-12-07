@@ -1004,16 +1004,9 @@ class Tags(dom_tag, dom1core):
                 file_or_dir / _filename() if file_or_dir.is_dir() else file_or_dir
             )
 
-        html_string = self.__render__()
-        if not file_path.exists():
-            with file_path.open(mode="w+") as f:
-                f.write(html_string)
-        else:
-            with file_path.open(mode="r") as temp:
-                old_html = temp.read()
-                if old_html != html_string:
-                    with file_path.open(mode="w") as f:
-                        f.write(html_string)
+        data = self.__render__().encode("utf-8")
+        if not file_path.exists() or file_path.read_bytes() != data:
+            file_path.write_bytes(data)
         return file_path.name
 
 

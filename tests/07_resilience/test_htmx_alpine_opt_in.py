@@ -7,6 +7,7 @@ and test_hypermedia_surface.
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 import sys
 import unittest
@@ -26,7 +27,7 @@ class TestHtmxAlpineBoundary(unittest.TestCase):
         out = subprocess.run(
             [sys.executable, "-c", code],
             cwd=ROOT,
-            env={"PYTHONPATH": str(ROOT / "src")},
+            env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
             capture_output=True,
             text=True,
             check=True,

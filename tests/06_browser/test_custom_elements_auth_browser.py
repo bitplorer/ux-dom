@@ -96,7 +96,7 @@ class TestAuthCustomElementsLiveBrowser(unittest.TestCase):
         self.assertGreaterEqual(html.count("<x-login-form"), 2)
         self.assertGreaterEqual(html.count("<x-profile-badge"), 3)
 
-        with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False) as f:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".html", delete=False) as f:
             f.write(html)
             html_path = f.name
 
@@ -120,7 +120,7 @@ class TestAuthCustomElementsLiveBrowser(unittest.TestCase):
         # report file
         report = SHOT / "auth-browser-report.json"
         self.assertTrue(report.is_file(), "missing auth-browser-report.json")
-        text = report.read_text()
+        text = report.read_text(encoding="utf-8")
         self.assertIn('"ok": true', text.replace(" ", "").replace("true", " true") or text)
         # more reliable
         import json
