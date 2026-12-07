@@ -387,7 +387,7 @@ class Component(extension.Tags):
         if not file_location.is_file():
             raise ValueError(f"{file_location} is not a file")
 
-        return file_location.read_text()
+        return file_location.read_text(encoding="utf-8")
 
     @classmethod
     def from_file(cls, file_name: Union[str, Path]) -> "Component":

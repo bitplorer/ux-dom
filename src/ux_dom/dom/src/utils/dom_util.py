@@ -68,20 +68,20 @@ def include(f):
     includes the contents of a file on disk.
     takes a filename
     """
-    fl = open(f, "r")
-    data = fl.read()
-    fl.close()
-    return raw(data)
+    with open(f, encoding="utf-8") as fl:
+        return raw(fl.read())
 
 
-def system(cmd, data=None):
+def system(argv, data=None):
     """
-    pipes the output of a program
+    pipes the output of a program; ``argv`` is a program and its arguments,
+    never a shell string
     """
     import subprocess
 
-    s = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stdin=subprocess.PIPE)
-    out, err = s.communicate(data)
+    if isinstance(argv, (str, bytes)):
+        raise TypeError("system() takes an argv list, not a shell string")
+    out = subprocess.run(argv,input=data, stdout=subprocess.PIPE).stdout
     return out.decode("utf8")
 
 

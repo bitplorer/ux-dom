@@ -388,10 +388,10 @@
     "signature": "(attribute, value, tag='')"
    },
    "system": {
-    "doc": "pipes the output of a program",
+    "doc": "pipes the output of a program; ``argv`` is a program and its arguments,",
     "kind": "function",
     "public": true,
-    "signature": "(cmd, data=None)"
+    "signature": "(argv, data=None)"
    },
    "unescape": {
     "doc": "unescapes html entities. the opposite of escape.",

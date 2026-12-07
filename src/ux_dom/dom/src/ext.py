@@ -1006,13 +1006,13 @@ class Tags(dom_tag, dom1core):
 
         html_string = self.__render__()
         if not file_path.exists():
-            with file_path.open(mode="w+") as f:
+            with file_path.open(mode="w+", encoding="utf-8") as f:
                 f.write(html_string)
         else:
-            with file_path.open(mode="r") as temp:
+            with file_path.open(mode="r", encoding="utf-8") as temp:
                 old_html = temp.read()
                 if old_html != html_string:
-                    with file_path.open(mode="w") as f:
+                    with file_path.open(mode="w", encoding="utf-8") as f:
                         f.write(html_string)
         return file_path.name
 
