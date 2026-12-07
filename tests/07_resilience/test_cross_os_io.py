@@ -1,4 +1,4 @@
-"""File I/O is UTF-8 on every OS, ``system`` never runs a shell, and the repo
+"""File I/O is UTF-8 on every OS, the shell helper ``system`` is gone, and the repo
 checks out with LF so the code map's self-hash matches on Windows."""
 from __future__ import annotations
 
@@ -67,25 +67,13 @@ class TestUtf8FileIO(unittest.TestCase):
         self.assertEqual(proc.stdout.strip(), "ok")
 
 
-class TestSystemTakesArgv(unittest.TestCase):
-    def test_shell_string_is_refused(self):
-        from ux_dom.dom import system
+class TestSystemAbsent(unittest.TestCase):
+    def test_shell_helper_is_gone(self):
+        import ux_dom.dom
+        from ux_dom.dom.src.utils import dom_util
 
-        with self.assertRaises(TypeError):
-            system("echo hi")
-
-    def test_arguments_reach_the_program_verbatim(self):
-        from ux_dom.dom import system
-
-        arg = "a; echo pwned && echo $HOME %PATH% | x"
-        out = system([sys.executable, "-c", "import sys; print(sys.argv[1])", arg])
-        self.assertEqual(out.strip(), arg)
-
-    def test_stdin_is_piped(self):
-        from ux_dom.dom import system
-
-        code = "import sys; print(sys.stdin.read().upper())"
-        self.assertEqual(system([sys.executable, "-c", code], b"abc").strip(), "ABC")
+        self.assertFalse(hasattr(ux_dom.dom, "system"))
+        self.assertFalse(hasattr(dom_util, "system"))
 
 
 class TestLineEndings(unittest.TestCase):

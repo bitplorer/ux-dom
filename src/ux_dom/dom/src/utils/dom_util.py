@@ -34,7 +34,6 @@ from ux_dom.dom.src.dom_tag import dom_tag
 
 __all__ = [
     "include",
-    "system",
     "escape",
     "escape_attr_minimal",
     "InvalidAttributeName",
@@ -70,20 +69,6 @@ def include(f):
     """
     with open(f, encoding="utf-8") as fl:
         return raw(fl.read())
-
-
-def system(argv, data=None):
-    """
-    pipes data through a program given as an argv list, never a shell.
-    On Windows a .bat/.cmd argv[0] still goes through cmd.exe: keep untrusted
-    arguments away from those.
-    """
-    import subprocess
-
-    if isinstance(argv, (str, bytes)):
-        raise TypeError("system() takes an argv list, not a shell string")
-    out = subprocess.run(argv, input=data, stdout=subprocess.PIPE).stdout
-    return out.decode("utf8")
 
 
 _CTRL_ATTR = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")

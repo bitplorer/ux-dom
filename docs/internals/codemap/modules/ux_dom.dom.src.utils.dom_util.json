@@ -59,11 +59,7 @@
    "type_checking": []
   },
   "imports_external": {
-   "function_level": {
-    "stdlib": [
-     "subprocess"
-    ]
-   },
+   "function_level": {},
    "module_level": {
     "stdlib": [
      "html",
@@ -109,7 +105,6 @@
    "neutralize_raw_text",
    "raw",
    "safe_attr_value",
-   "system",
    "unescape",
    "url_escape",
    "url_unescape"
@@ -387,12 +382,6 @@
     "kind": "function",
     "public": true,
     "signature": "(attribute, value, tag='')"
-   },
-   "system": {
-    "doc": "pipes data through a program given as an argv list, never a shell.",
-    "kind": "function",
-    "public": true,
-    "signature": "(argv, data=None)"
    },
    "unescape": {
     "doc": "unescapes html entities. the opposite of escape.",
