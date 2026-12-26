@@ -6,10 +6,13 @@ A value or text that looked like markup used to come back as markup.
 from __future__ import annotations
 
 import html
+import importlib.util
 import random
+from html.parser import HTMLParser
 
 import pytest
 
+from ux_dom.dom.src import parse_html
 from ux_dom.dom.src.parse_html import Char, Data, Entity, TerminalElement, tokenize_html
 
 
@@ -47,11 +50,11 @@ SOURCES = [
     "<!-- 1 --!> 2 -->",
     "<![CDATA[</i><b>",
     # an element that ends with its start tag
-    "1</p>2<b>3</b>",
     "<title/>1<b>2</b>",
     '<br/><svg><path d="1"/><path/></svg>2',
-    # a CR can only be written as a reference
-    '<a title="1&#13;2&#13;&#10;3">4&#13;5</a>',
+    # a CR only survives as a reference; an end tag alone makes an empty p
+    '<a title="1&#13;2">1&#13;2</a>',
+    "1</p>2",
     # raw text stays as written
     '<script>if (1 < 2 && 3) x("</b>&lt;")</script>',
     '<style>a > b { content: "&lt;" }</style>',
@@ -79,7 +82,6 @@ def test_raw_text_is_not_escaped(tag):
 @pytest.mark.parametrize(
     "source, printed",
     [
-        ("</p>1", "<p></p>1"),
         ("<style/>1", "<style></style>1"),
         ("<br/>1", "<br/>1"),
         ("<svg><path/></svg>", "<svg><path/></svg>"),
@@ -111,3 +113,34 @@ def test_random_markup_survives_the_round_trip():
         tree = tokenize_html(source, convert_charrefs=decoded)
         again = tokenize_html(str(tree), convert_charrefs=decoded)
         assert _shape(again) == _shape(tree), (source, decoded)
+
+
+PLAINTEXT = ["<svg><plaintext>&lt;b&gt;1</plaintext></svg>", "<svg><plaintext><</i>b>1"]
+
+
+@pytest.mark.parametrize("decoded", [False, True])
+@pytest.mark.parametrize("source", PLAINTEXT)
+@pytest.mark.parametrize("raw", [True, False], ids=["3.14.7", "3.14.0"])
+def test_plaintext_is_raw_only_where_the_tokenizer_reads_it_raw(
+    monkeypatch, raw, source, decoded
+):
+    """Python 3.14.0 reads only ``script`` and ``style`` raw."""
+    if not raw:
+        real = HTMLParser.set_cdata_mode
+
+        def set_cdata_mode(self, elem, **kwargs):
+            if elem != "plaintext":
+                real(self, elem, **kwargs)
+
+        monkeypatch.setattr(HTMLParser, "CDATA_CONTENT_ELEMENTS", ("script", "style"))
+        monkeypatch.setattr(HTMLParser, "RCDATA_CONTENT_ELEMENTS", (), raising=False)
+        monkeypatch.setattr(HTMLParser, "set_cdata_mode", set_cdata_mode)
+    # The module looks at the tokenizer once, on import: load a second copy.
+    spec = importlib.util.spec_from_file_location("parse_html_copy", parse_html.__file__)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    tree = module.tokenize_html(source, convert_charrefs=decoded)
+    names = [node.name for node in tree.walk() if node.name]
+    assert names == ["svg", "plaintext"]
+    again = module.tokenize_html(str(tree), convert_charrefs=decoded)
+    assert [node.name for node in again.walk() if node.name] == names

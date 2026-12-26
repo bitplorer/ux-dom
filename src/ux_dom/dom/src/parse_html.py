@@ -35,7 +35,7 @@ from ux_dom.dom.src.utils.dom_util import FIRST_LF_DROPPED, LEADING_LF
 
 
 def _escape(text: str, quote: bool = True) -> str:
-    # A written CR is read as an LF, so a CR in the tree came from ``&#13;``.
+    # ``feed`` makes every CR an LF, so one in the tree came from a reference.
     return escape(text, quote).replace("\r", "&#13;")
 
 
@@ -279,8 +279,15 @@ class VoidTag(Element):
         return f"<{self.name}{' ' if self.attrs else ''}{self.attrs}>"
 
 
-# Their text is raw: the tokenizer decodes no references in it.
-_RAW_TEXT = frozenset(HTMLParser.CDATA_CONTENT_ELEMENTS + ("plaintext",))
+def _raw_text_elements() -> frozenset[str]:
+    """Elements whose text the tokenizer reads raw, decoding no references."""
+    probe = HTMLParser()
+    probe.feed("<plaintext>")  # raw in later 3.14 releases, not in 3.14.0
+    names = HTMLParser.CDATA_CONTENT_ELEMENTS
+    return frozenset(names + ("plaintext",) if probe.cdata_elem else names)
+
+
+_RAW_TEXT = _raw_text_elements()
 
 
 class TerminalElement(Element):
@@ -714,7 +721,7 @@ class Tree:
             self._pop()  # §13.2.6.4.12: any other end tag closes the colgroup
         if name == "p":
             if not self._in_scope("n:p", "scope:button"):
-                self._insert(XTag, "p", {})  # ``</p>`` alone is ``<p></p>``
+                self._insert(Tag, "p", {})  # ``</p>`` alone is ``<p></p>``
             self._close_p()
         elif name == "br":
             self._insert(VoidTag, "br", {})
