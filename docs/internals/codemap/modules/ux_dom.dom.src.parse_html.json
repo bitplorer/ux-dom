@@ -14,7 +14,8 @@
    "tests/07_resilience/test_comment_end.py",
    "tests/07_resilience/test_entity_roundtrip.py",
    "tests/07_resilience/test_html_string_mxss.py",
-   "tests/07_resilience/test_html_tree_construction.py"
+   "tests/07_resilience/test_html_tree_construction.py",
+   "tests/07_resilience/test_parsed_tree_roundtrip.py"
   ],
   "doc": "A simple but complete HTML to Abstract Syntax Tree (AST) parser.",
   "exported_as": [],
