@@ -59,6 +59,9 @@ SOURCES = [
     '<script>if (1 < 2 && 3) x("</b>&lt;")</script>',
     '<style>a > b { content: "&lt;" }</style>',
     "<iframe>&lt;b&gt;</iframe>",
+    "<style/>&#60;<p></svg><iframe><select>&#<textarea><title/>",
+    "<table>-->--!><style/><iframe></noscript>&#\"&nbsp;",
+    "<path/><option><style/><script></table>&lt;<![CDATA[&#</noscript>",
 ]
 
 
@@ -89,6 +92,31 @@ def test_raw_text_is_not_escaped(tag):
 )
 def test_only_void_and_foreign_elements_print_self_closing(source, printed):
     assert str(tokenize_html(source)) == printed
+    assert str(tokenize_html(source).deepcopy()) == printed
+
+
+RAW = "'&#' &#62b &#x3Eg &#62; &#62 &amp;#; &#"
+
+
+@pytest.mark.parametrize("decoded", [False, True])
+@pytest.mark.parametrize("before", ["", "<style/>", '<p title="<script>">&#</p>'])
+@pytest.mark.parametrize("tag", [*HTMLParser.CDATA_CONTENT_ELEMENTS, "!--"])
+def test_raw_text_and_comments_are_kept_byte_for_byte(tag, before, decoded):
+    end = "-->" if tag == "!--" else f"</{tag}>"
+    open_tag = "<!--" if tag == "!--" else f"<{tag}>"
+    tree = tokenize_html(before + open_tag + RAW + end, convert_charrefs=decoded)
+    last = tree[-1] if tag == "!--" else tree[-1][0]
+    assert last.data == RAW
+    assert str(tree).endswith(open_tag + RAW + end)
+
+
+def test_unfinished_references_in_text_values_and_names():
+    source = '<a title="&#62b &#" x&#62b="1">&#62b&#62</a>'
+    tree = tokenize_html(source, convert_charrefs=True)
+    assert tree[0].attrs == {"title": ">b &#", "x&#62b": "1"}
+    assert tree[0][0].data == ">b>"
+    # The mark that the parser adds is never taken from the input.
+    assert tokenize_html("<b>;\ud800</b>")[0][0].data == ";\ufffd"
 
 
 # Without ``plaintext``: nothing can end it, so its end tag reads back as text.

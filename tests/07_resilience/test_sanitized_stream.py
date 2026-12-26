@@ -185,7 +185,6 @@ def test_overflow_fails_closed():
         "<div>" + "<b>x</b> " * 20,
         "<a title='" + "x" * 100,
         "word" * 30,  # a cut must end any reference: no space, no cut
-        "<style/>" + " x" * 50,
     ],
 )
 def test_no_boundary_within_max_chars_raises(held):

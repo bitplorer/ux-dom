@@ -299,16 +299,6 @@
       "kind": "function",
       "signature": "(self) -> None"
      },
-     "_find_style_regions": {
-      "doc": "Extend the region scan over ``data``; each step keeps < 7 chars.",
-      "kind": "function",
-      "signature": "(self, data: str) -> None"
-     },
-     "_in_style_region": {
-      "doc": "",
-      "kind": "function",
-      "signature": "(self, offset: int) -> bool"
-     },
      "feed": {
       "doc": "",
       "kind": "function",
@@ -632,7 +622,7 @@
     "doc": "",
     "kind": "function",
     "public": false,
-    "signature": "(text: str, *, keep_style: bool) -> str"
+    "signature": "(text: str) -> str"
    },
    "_is_integration_point": {
     "doc": "",
@@ -657,6 +647,18 @@
     "kind": "function",
     "public": false,
     "signature": "(node: Element) -> tuple[str, ...]"
+   },
+   "_written": {
+    "doc": "``text`` as it was before ``_finish_numeric_references``.",
+    "kind": "function",
+    "public": false,
+    "signature": "(text: str) -> str"
+   },
+   "_written_attrs": {
+    "doc": "",
+    "kind": "function",
+    "public": false,
+    "signature": "(attrs) -> list[tuple[str, str | None]]"
    },
    "tokenize_html": {
     "doc": "",

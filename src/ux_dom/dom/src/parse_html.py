@@ -25,7 +25,7 @@ from __future__ import annotations
 import inspect
 import itertools
 import re
-from collections import abc, deque
+from collections import abc
 from html import escape, unescape
 from html.parser import HTMLParser
 import typing as T
@@ -139,6 +139,7 @@ class Element(abc.MutableSequence):
     def deepcopy(self) -> Element:
         """Recursively copy and remove parent."""
         _copy = self.__class__(self.name, self.attrs)
+        _copy.namespace = self.namespace
         for child in self:
             _copy_child = child.deepcopy()
             _copy.append(_copy_child)
@@ -809,33 +810,39 @@ class HtmlToAst(HTMLParser):
         """
         self.struct.clear()
         data = data.replace("\r\n", "\n").replace("\r", "\n")
-        super().feed(_finish_numeric_references(data, keep_style=True))
+        super().feed(_finish_numeric_references(data))
         return self.struct.outmost
 
     def handle_starttag(self, tag: str, attrs):  # type: ignore[override]
         """When found an opening tag then nest it onto the tree."""
+        tag, attrs = _written(tag), _written_attrs(attrs)
         self.struct.start(tag, attrs, void=tag in self.void_elements)
 
     def handle_startendtag(self, tag: str, attrs):  # type: ignore[override]
         """``<tag/>``: the flag ends only void, foreign and raw text elements."""
+        tag, attrs = _written(tag), _written_attrs(attrs)
         self.struct.start(
             tag, attrs, void=tag in self.void_elements, self_closing=True
         )
 
     def handle_endtag(self, tag: str):  # type: ignore[override]
         """When found a closing tag then makes it point to the right scope."""
+        tag = _written(tag)
         if tag == "br" or tag not in self.void_elements:
             self.struct.end(tag)
 
     def handle_data(self, data: str):  # type: ignore[override]
         """Nest data onto the tree."""
-        self.struct.nest_terminal(Data, data)
+        raw = self.cdata_elem in _RAW_TEXT
+        data = _written(data) if raw else data.replace(_ADDED, "")
+        if data:
+            self.struct.nest_terminal(Data, data)
 
     def handle_decl(self, decl: str):  # type: ignore[override]
-        self.struct.nest_terminal(Declaration, decl)
+        self.struct.nest_terminal(Declaration, _written(decl))
 
     def unknown_decl(self, data: str):  # type: ignore[override]
-        self.struct.nest_terminal(Declaration, data)
+        self.struct.nest_terminal(Declaration, _written(data))
 
     def handle_charref(self, name: str):  # type: ignore[override]
         self._reference(Char, _CHARREF_NAME, "&#", name)
@@ -859,10 +866,10 @@ class HtmlToAst(HTMLParser):
             self.struct.nest_terminal(Data, name[match.end() :])
 
     def handle_pi(self, data: str):  # type: ignore[override]
-        self.struct.nest_terminal(Pi, data)
+        self.struct.nest_terminal(Pi, _written(data))
 
     def handle_comment(self, data: str):  # type: ignore[override]
-        self.struct.nest_terminal(Comment, data)
+        self.struct.nest_terminal(Comment, _written(data))
 
     def parse_comment(self, i: int, report: bool = True) -> int:
         """End the ``<!--`` comment at ``i`` where a browser ends it, or -1.
@@ -884,14 +891,9 @@ class HtmlToAst(HTMLParser):
     def close(self) -> None:
         """Finish the input, keeping a reference that ends it (``AT&T``).
 
-        A tail held at ``&#`` (only possible when a ``<style`` lookalike
-        hid it from ``feed``) is finished in one more linear pass. A named
-        reference at the very end is reported here because Python 3.14.0's
-        ``close`` drops its ``&`` (3.14.1+ reports it).
+        A named reference at the very end is reported here because Python
+        3.14.0's ``close`` drops its ``&`` (3.14.1+ reports it).
         """
-        if self.rawdata.startswith("&#"):
-            rest, self.rawdata = self.rawdata, ""
-            HTMLParser.feed(self, _finish_numeric_references(rest, keep_style=False))
         match = _TRAILING_ENTITY.fullmatch(self.rawdata)
         if match:
             self.rawdata = ""
@@ -914,33 +916,37 @@ _TRAILING_ENTITY = re.compile(f"&({_ENTITYREF})")
 # text. The stdlib parser instead holds the rest of the input at such a
 # reference (3.14.1+) or emits ``&#`` as text and carries on (3.14.0). So
 # they are finished before parsing, in one linear pass, and every version
-# sees only finished references. ``<style>`` text is raw and stays verbatim.
-_NUMERIC_REFERENCE = (
-    r"|&#(?P<dec>[0-9]+)(?![0-9;])"
+# sees only finished references. Only the tokenizer knows which text is raw, so
+# what is added is marked, and ``_written`` takes it out again there.
+_UNFINISHED_NUMERIC = re.compile(
+    r"&#(?P<dec>[0-9]+)(?![0-9;])"
     r"|&#(?P<hex>[xX][0-9a-fA-F]+)(?![0-9a-fA-F;])"
     r"|&#(?![0-9]|[xX][0-9a-fA-F])"
 )
-_UNFINISHED_NUMERIC = {
-    True: re.compile(
-        r"(?P<style><style\b[^>]*(?:>|\Z)(?:[^<]+|<(?!/style))*)"
-        + _NUMERIC_REFERENCE,
-        re.IGNORECASE,
-    ),
-    False: re.compile(r"(?P<style>(?!))" + _NUMERIC_REFERENCE),
-}
+# A lone surrogate: no decoded page holds one, and no reference decodes to one.
+_ADDED = "\ud800"
 
 
 def _finish_numeric_reference(match: re.Match[str]) -> str:
-    if match.group("style") is not None:
-        return match.group()
     name = match.group("dec") or match.group("hex")
-    return f"&#{name};" if name else "&amp;#"
+    return f"&#{name};{_ADDED}" if name else f"&amp;{_ADDED}#"
 
 
-def _finish_numeric_references(text: str, *, keep_style: bool) -> str:
-    if "&#" not in text:
+def _finish_numeric_references(text: str) -> str:
+    text = text.replace(_ADDED, "\ufffd")
+    return _UNFINISHED_NUMERIC.sub(_finish_numeric_reference, text)
+
+
+def _written(text: str) -> str:
+    """``text`` as it was before ``_finish_numeric_references``."""
+    if _ADDED not in text:
         return text
-    return _UNFINISHED_NUMERIC[keep_style].sub(_finish_numeric_reference, text)
+    return text.replace(f"&amp;{_ADDED}", "&").replace(f";{_ADDED}", "")
+
+
+def _written_attrs(attrs) -> list[tuple[str, str | None]]:
+    # The values are decoded already, so only the mark is left in them.
+    return [(_written(k), v and v.replace(_ADDED, "")) for k, v in attrs]
 
 
 def tokenize_html(text: str, name: str = "", convert_charrefs: bool = False) -> Root:
@@ -960,10 +966,7 @@ _CUT_AFTER = frozenset(">;\t\n\f ")
 # References never change the tree, so the cut finder reads ``&`` as an
 # ordinary character. That keeps it from holding the rest of the input at an
 # unfinished ``&#62b`` as the stdlib parser does (see ``close``).
-_NO_REFERENCES = str.maketrans("&", "\x01")
-# The ``<style`` region of ``_UNFINISHED_NUMERIC[True]``, in two steps.
-_STYLE_START = re.compile(r"<style\b", re.IGNORECASE)
-_STYLE_END = re.compile(r"</style", re.IGNORECASE)
+_NO_REFERENCES = str.maketrans({"&": "\x01", _ADDED: "\ufffd"})
 
 
 class HtmlCuts(HtmlToAst):
@@ -976,11 +979,6 @@ class HtmlCuts(HtmlToAst):
     time (``defHTML``), so sanitizing the text on each side of a cut gives the
     same output as sanitizing the whole. Nodes before a cut are discarded, so
     memory is the text since the last cut.
-
-    The ``<style`` regions in which ``_finish_numeric_references`` keeps
-    references as written are not cuts: the whole string decides them later
-    than a prefix, and they also open where the tokenizer sees no raw text
-    (``<style/>``, an attribute).
     """
 
     def __init__(self) -> None:
@@ -988,15 +986,8 @@ class HtmlCuts(HtmlToAst):
         self.cut = 0
         self._fed = 0
         self._start = 0  # offset of ``rawdata[0]``
-        # ``<style`` regions: closed ``(start, end)`` pairs, and the open one.
-        self._regions: deque = deque()
-        self._open: int | None = None
-        self._in_tag = False
-        self._unscanned = ""  # text from ``_scan`` on, not yet decided
-        self._scan = 0
 
     def feed(self, data: str) -> None:  # type: ignore[override]
-        self._find_style_regions(data)
         self._fed += len(data)
         HTMLParser.feed(self, data.translate(_NO_REFERENCES))
         self._start = self._fed - len(self.rawdata)
@@ -1006,38 +997,6 @@ class HtmlCuts(HtmlToAst):
         """Length of the unfinished construct the parser is waiting on."""
         return len(self.rawdata)
 
-    def _find_style_regions(self, data: str) -> None:
-        """Extend the region scan over ``data``; each step keeps < 7 chars."""
-        text, base, pos = self._unscanned + data, self._scan, 0
-        while True:
-            if self._open is None:
-                m = _STYLE_START.search(text, pos)
-                if m is None or m.end() == len(text):  # ``\b`` needs a next char
-                    keep = m.start() if m else max(pos, len(text) - 5)
-                    break
-                self._open, self._in_tag, pos = base + m.start(), True, m.end()
-            if self._in_tag:
-                gt = text.find(">", pos)
-                if gt < 0:
-                    keep = len(text)
-                    break
-                self._in_tag, pos = False, gt + 1
-            m = _STYLE_END.search(text, pos)
-            if m is None:
-                keep = max(pos, len(text) - 6)
-                break
-            self._regions.append((self._open, base + m.start()))
-            self._open, pos = None, m.start()
-        self._unscanned, self._scan = text[keep:], base + keep
-
-    def _in_style_region(self, offset: int) -> bool:
-        # Offsets only grow, so a region that ends before one is done.
-        while self._regions and self._regions[0][1] <= offset:
-            self._regions.popleft()
-        if self._regions and self._regions[0][0] < offset:
-            return True
-        return self._open is not None and offset > self._open
-
     def updatepos(self, i: int, j: int) -> int:
         # ``goahead`` calls this after each finished construct, with ``j``
         # the end of it in ``rawdata``.
@@ -1046,7 +1005,6 @@ class HtmlCuts(HtmlToAst):
             and len(self.struct.stack) == 1
             and self.cdata_elem is None
             and self.rawdata[j - 1] in _CUT_AFTER
-            and not self._in_style_region(self._start + j)
         ):
             self.cut = self._start + j
             self.struct.clear()
