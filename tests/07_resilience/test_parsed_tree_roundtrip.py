@@ -6,6 +6,7 @@ A value or text that looked like markup used to come back as markup.
 from __future__ import annotations
 
 import html
+import random
 
 import pytest
 
@@ -21,7 +22,7 @@ def _shape(node):
             text = html.unescape(lead % child.data) if lead else child.data
             if out and isinstance(out[-1], str):
                 out[-1] += text
-            else:
+            elif text:
                 out.append(text)
         elif not isinstance(child, TerminalElement):
             out.append((child.name, dict(child.attrs), _shape(child)))
@@ -45,6 +46,12 @@ SOURCES = [
     "<noscript>&lt;b&gt;</noscript>",
     "<!-- 1 --!> 2 -->",
     "<![CDATA[</i><b>",
+    # an element that ends with its start tag
+    "1</p>2<b>3</b>",
+    "<title/>1<b>2</b>",
+    '<br/><svg><path d="1"/><path/></svg>2',
+    # a CR can only be written as a reference
+    '<a title="1&#13;2&#13;&#10;3">4&#13;5</a>',
     # raw text stays as written
     '<script>if (1 < 2 && 3) x("</b>&lt;")</script>',
     '<style>a > b { content: "&lt;" }</style>',
@@ -67,3 +74,40 @@ def test_printing_a_parsed_tree_changes_nothing(source, decoded):
 def test_raw_text_is_not_escaped(tag):
     source = f"<{tag}>1 < 2 && '3' > \"&lt;\"</{tag}>"
     assert str(tokenize_html(source)) == source
+
+
+@pytest.mark.parametrize(
+    "source, printed",
+    [
+        ("</p>1", "<p></p>1"),
+        ("<style/>1", "<style></style>1"),
+        ("<br/>1", "<br/>1"),
+        ("<svg><path/></svg>", "<svg><path/></svg>"),
+    ],
+)
+def test_only_void_and_foreign_elements_print_self_closing(source, printed):
+    assert str(tokenize_html(source)) == printed
+
+
+# Without ``plaintext``: nothing can end it, so its end tag reads back as text.
+PIECES = """
+    < > & " ' = / ! -- --> --!> <!-- <![CDATA[ ]]> <!doctype <? </ /> 1 x=1
+    &lt; &gt; &amp; &quot; &#13; &#10; &#60; &# lt; #60; &nbsp;
+    <b> </b> <p> </p> <br> </br> <br/> <a|title=" <a|title=' <img|alt="
+    <script> </script> <style> </style> <style/> <textarea> </textarea>
+    <title> </title> <title/> <noscript> </noscript> <iframe> </iframe>
+    <pre> </pre> <template> </template> <table> <tr> <td> </table> <select>
+    <option> <form> </form> <svg> </svg> <svg/> <path/> <desc> <math> <mi>
+    </math>
+""".split()
+
+
+def test_random_markup_survives_the_round_trip():
+    rnd = random.Random(144)
+    for _ in range(4000):
+        pieces = rnd.choices(PIECES + ["\n", " "], k=rnd.randint(2, 9))
+        source = "".join(pieces).replace("|", " ")
+        decoded = rnd.random() < 0.5
+        tree = tokenize_html(source, convert_charrefs=decoded)
+        again = tokenize_html(str(tree), convert_charrefs=decoded)
+        assert _shape(again) == _shape(tree), (source, decoded)

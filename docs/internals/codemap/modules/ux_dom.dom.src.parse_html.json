@@ -605,7 +605,7 @@
     "bases": [
      "Element"
     ],
-    "doc": "Represent XHTML style tags with no children, like `<img src=\"t.gif\" />`",
+    "doc": "Represent an element that ends with its start tag, like `<img src=\"t.gif\" />`",
     "kind": "class",
     "methods": {
      "render": {
@@ -615,6 +615,12 @@
      }
     },
     "public": true
+   },
+   "_escape": {
+    "doc": "",
+    "kind": "function",
+    "public": false,
+    "signature": "(text: str, quote: bool=True) -> str"
    },
    "_finish_numeric_reference": {
     "doc": "",

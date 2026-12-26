@@ -15,6 +15,9 @@ Example::
 
 Optional end tags are implied as a browser implies them (``Tree``).
 
+Two things do not survive the trip: a ``<![CDATA[`` section reads back as a
+comment, and ``<plaintext>``, which has no end, takes its own end tag as text.
+
 """
 
 from __future__ import annotations
@@ -29,6 +32,11 @@ import typing as T
 from typing import Any, Callable, Iterable, Iterator
 
 from ux_dom.dom.src.utils.dom_util import FIRST_LF_DROPPED, LEADING_LF
+
+
+def _escape(text: str, quote: bool = True) -> str:
+    # A written CR is read as an LF, so a CR in the tree came from ``&#13;``.
+    return escape(text, quote).replace("\r", "&#13;")
 
 
 class Attribute(dict):
@@ -55,7 +63,7 @@ class Attribute(dict):
             elif value is False:
                 continue
             else:
-                parts.append(f'{key}="{escape(str(value))}"')
+                parts.append(f'{key}="{_escape(str(value))}"')
         return " ".join(parts)
 
 
@@ -249,7 +257,7 @@ class Tag(Element):
 
 
 class XTag(Element):
-    """Represent XHTML style tags with no children, like `<img src="t.gif" />`"""
+    """Represent an element that ends with its start tag, like `<img src="t.gif" />`"""
 
     def render(
         self,
@@ -258,7 +266,10 @@ class XTag(Element):
     ) -> str:
         if tag_overrides is not None and self.name in tag_overrides:
             return tag_overrides[self.name](self, tag_overrides)
-        return f"<{self.name}{' ' if self.attrs else ''}{self.attrs}/>"
+        open_tag = f"<{self.name}{' ' if self.attrs else ''}{self.attrs}"
+        if self.namespace == "html" and self.name not in HtmlToAst.void_elements:
+            return f"{open_tag}></{self.name}>"  # HTML ignores the ``/`` here
+        return f"{open_tag}/>"
 
 
 class VoidTag(Element):
@@ -296,7 +307,7 @@ class Data(TerminalElement):
         # Escaped, as ``innerHTML`` does: a ``<`` can meet the text after a dropped tag.
         if self.parent is not None and self.parent.name in _RAW_TEXT:
             return self.data
-        return escape(self.data, quote=False)
+        return _escape(self.data, quote=False)
 
 
 class Declaration(TerminalElement):
