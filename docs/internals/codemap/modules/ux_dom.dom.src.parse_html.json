@@ -616,6 +616,12 @@
     },
     "public": true
    },
+   "_escape": {
+    "doc": "",
+    "kind": "function",
+    "public": false,
+    "signature": "(text: str, quote: bool=True) -> str"
+   },
    "_finish_numeric_reference": {
     "doc": "",
     "kind": "function",
@@ -639,6 +645,12 @@
     "kind": "function",
     "public": false,
     "signature": "(attrs) -> dict"
+   },
+   "_raw_text_elements": {
+    "doc": "Elements whose text the tokenizer reads raw, decoding no references.",
+    "kind": "function",
+    "public": false,
+    "signature": "() -> frozenset[str]"
    },
    "_stack_keys": {
     "doc": "The stack indexes ``node`` is listed in while it is open (see ``Tree``).",

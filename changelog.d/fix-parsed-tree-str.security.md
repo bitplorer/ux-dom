@@ -3,3 +3,4 @@
   escaped text or a quote in a value came back as markup. Text of raw text
   elements (``script``, ``style``, ...) stays as written. ``SafeHTML`` and
   ``sanitize`` were not affected.
+  An end tag ``</p>`` alone prints ``<p></p>``, no longer ``<p/>``.

@@ -31,6 +31,11 @@ from typing import Any, Callable, Iterable, Iterator
 from ux_dom.dom.src.utils.dom_util import FIRST_LF_DROPPED, LEADING_LF
 
 
+def _escape(text: str, quote: bool = True) -> str:
+    # ``feed`` makes every CR an LF, so one in the tree came from a reference.
+    return escape(text, quote).replace("\r", "&#13;")
+
+
 class Attribute(dict):
     """This class holds the tags's attributes."""
 
@@ -55,7 +60,7 @@ class Attribute(dict):
             elif value is False:
                 continue
             else:
-                parts.append(f'{key}="{escape(str(value))}"')
+                parts.append(f'{key}="{_escape(str(value))}"')
         return " ".join(parts)
 
 
@@ -268,8 +273,15 @@ class VoidTag(Element):
         return f"<{self.name}{' ' if self.attrs else ''}{self.attrs}>"
 
 
-# Their text is raw: the tokenizer decodes no references in it.
-_RAW_TEXT = frozenset(HTMLParser.CDATA_CONTENT_ELEMENTS + ("plaintext",))
+def _raw_text_elements() -> frozenset[str]:
+    """Elements whose text the tokenizer reads raw, decoding no references."""
+    probe = HTMLParser()
+    probe.feed("<plaintext>")  # raw in later 3.14 releases, not in 3.14.0
+    names = HTMLParser.CDATA_CONTENT_ELEMENTS
+    return frozenset(names + ("plaintext",) if probe.cdata_elem else names)
+
+
+_RAW_TEXT = _raw_text_elements()
 
 
 class TerminalElement(Element):
@@ -296,7 +308,7 @@ class Data(TerminalElement):
         # Escaped, as ``innerHTML`` does: a ``<`` can meet the text after a dropped tag.
         if self.parent is not None and self.parent.name in _RAW_TEXT:
             return self.data
-        return escape(self.data, quote=False)
+        return _escape(self.data, quote=False)
 
 
 class Declaration(TerminalElement):
@@ -703,7 +715,7 @@ class Tree:
             self._pop()  # §13.2.6.4.12: any other end tag closes the colgroup
         if name == "p":
             if not self._in_scope("n:p", "scope:button"):
-                self._insert(XTag, "p", {})  # ``</p>`` alone is ``<p></p>``
+                self._insert(Tag, "p", {})  # ``</p>`` alone is ``<p></p>``
             self._close_p()
         elif name == "br":
             self._insert(VoidTag, "br", {})
