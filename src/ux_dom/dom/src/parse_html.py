@@ -55,7 +55,7 @@ class Attribute(dict):
             elif value is False:
                 continue
             else:
-                parts.append(f'{key}="{value}"')
+                parts.append(f'{key}="{escape(str(value))}"')
         return " ".join(parts)
 
 
@@ -268,6 +268,10 @@ class VoidTag(Element):
         return f"<{self.name}{' ' if self.attrs else ''}{self.attrs}>"
 
 
+# Their text is raw: the tokenizer decodes no references in it.
+_RAW_TEXT = frozenset(HTMLParser.CDATA_CONTENT_ELEMENTS + ("plaintext",))
+
+
 class TerminalElement(Element):
     def __init__(self, data: str):
         super().__init__("")
@@ -286,17 +290,22 @@ class TerminalElement(Element):
 
 
 class Data(TerminalElement):
-    """Represent data inside xml/html documents, like raw text."""
+    """Represent text inside xml/html documents."""
 
     def render(self, **kwargs) -> str:  # type: ignore[override]
-        return self.data
+        # Escaped, as ``innerHTML`` does: a ``<`` can meet the text after a dropped tag.
+        if self.parent is not None and self.parent.name in _RAW_TEXT:
+            return self.data
+        return escape(self.data, quote=False)
 
 
 class Declaration(TerminalElement):
     """Represent declarations, like `<!DOCTYPE html>`"""
 
     def render(self, **kwargs) -> str:  # type: ignore[override]
-        return f"<!{self.data}>"
+        # An unfinished ``<![CDATA[`` can hold a ``>``, which would end it early.
+        data = self.data.replace(">", "&gt;")
+        return f"<!{data}>"
 
 
 class Comment(TerminalElement):

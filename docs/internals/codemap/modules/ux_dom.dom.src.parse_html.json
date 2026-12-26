@@ -139,7 +139,7 @@
     "bases": [
      "TerminalElement"
     ],
-    "doc": "Represent data inside xml/html documents, like raw text.",
+    "doc": "Represent text inside xml/html documents.",
     "kind": "class",
     "methods": {
      "render": {
