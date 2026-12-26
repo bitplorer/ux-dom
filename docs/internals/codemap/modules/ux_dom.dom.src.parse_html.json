@@ -14,7 +14,8 @@
    "tests/07_resilience/test_comment_end.py",
    "tests/07_resilience/test_entity_roundtrip.py",
    "tests/07_resilience/test_html_string_mxss.py",
-   "tests/07_resilience/test_html_tree_construction.py"
+   "tests/07_resilience/test_html_tree_construction.py",
+   "tests/07_resilience/test_parsed_tree_roundtrip.py"
   ],
   "doc": "A simple but complete HTML to Abstract Syntax Tree (AST) parser.",
   "exported_as": [],
@@ -139,7 +140,7 @@
     "bases": [
      "TerminalElement"
     ],
-    "doc": "Represent data inside xml/html documents, like raw text.",
+    "doc": "Represent text inside xml/html documents.",
     "kind": "class",
     "methods": {
      "render": {
@@ -615,6 +616,12 @@
     },
     "public": true
    },
+   "_escape": {
+    "doc": "",
+    "kind": "function",
+    "public": false,
+    "signature": "(text: str, quote: bool=True) -> str"
+   },
    "_finish_numeric_reference": {
     "doc": "",
     "kind": "function",
@@ -638,6 +645,12 @@
     "kind": "function",
     "public": false,
     "signature": "(attrs) -> dict"
+   },
+   "_raw_text_elements": {
+    "doc": "Elements whose text the tokenizer reads raw, decoding no references.",
+    "kind": "function",
+    "public": false,
+    "signature": "() -> frozenset[str]"
    },
    "_stack_keys": {
     "doc": "The stack indexes ``node`` is listed in while it is open (see ``Tree``).",
