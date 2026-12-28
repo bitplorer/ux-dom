@@ -8,8 +8,7 @@ is installed; pure UI components work without it.
 Patterns
 --------
 1. **Stamp region** — attach ``data-channel-id`` to any ux-dom tree for morph targets.
-2. **LiveButton** — Button that carries signed action attrs when a registry/host
-   is available (via ux_channel.components.primitive.region_button / action_attrs).
+2. **live_button** — Button that carries action attrs, signed when a ``host`` is given.
 3. **to_fragment** — coerce ux-dom nodes to HTML strings channel morph expects.
 4. **public_form** — progressive form: Channel Intent when peer present, HTML POST
    when Channel is absent. No second protocol.
@@ -24,6 +23,7 @@ Patterns
 
 from __future__ import annotations
 
+import json
 from typing import Any, Mapping, Optional
 
 from ux_dom.dom.src.html_string import _sanitized_html
@@ -102,40 +102,18 @@ def action_button_attrs(
     target: Optional[str] = None,
 ) -> dict[str, str]:
     """
-    Return HTML attrs for a channel action control.
+    Return the unescaped HTML attrs of a channel action control, for ``**kwargs``.
 
-    Without ux-channel, returns a ``data-channel-action`` stub (non-functional) so
-    markup still renders in demos.
+    ``host`` (a ``Channel``) signs them. Without one there is no Cap: the markup
+    renders, also without ux-channel, but a server that requires a Cap refuses the action.
     """
-    if not channel_available():
-        out = {"data-channel-action": action}
-        if target:
-            out["data-channel-target"] = target
-        return out
-    try:
-        from ux_channel.components.primitive import region_attrs
-
-        # region_attrs returns a string of attrs — parse lightly is hard;
-        # prefer action_attrs if present
-        try:
-            from ux_channel.html import action_attrs
-
-            s = action_attrs(action, trust=trust, target=target)
-            return _parse_attr_string(s)
-        except Exception:
-            s = region_attrs(action, trust=trust, target=target)
-            return _parse_attr_string(s)
-    except Exception:
-        return {"data-channel-action": action}
-
-
-def _parse_attr_string(s: str) -> dict[str, str]:
-    """Best-effort parse ``k="v"`` pairs from channel helpers."""
-    import re
-
-    out: dict[str, str] = {}
-    for m in re.finditer(r'([^\s=]+)="([^"]*)"', s or ""):
-        out[m.group(1)] = m.group(2)
+    if host is not None:
+        return host.control(action, trust=trust, target=target).as_dict()
+    out = {"data-channel-action": action}
+    if trust is not None:
+        out["data-channel-args"] = json.dumps(dict(trust), default=str)
+    if target:
+        out["data-channel-target"] = target
     return out
 
 
@@ -169,8 +147,8 @@ def public_form(
     """
     Progressive form for a public Action.
 
-    Always a valid HTML ``<form method=post>``. When Channel is present the
-    same form also carries signed action attrs. No second protocol.
+    Always a valid HTML ``<form method=post>`` that also carries the action
+    attrs, without a Cap. No second protocol.
     """
     from ux_dom.dom import form
     from ux_dom.ui.tokens import cn

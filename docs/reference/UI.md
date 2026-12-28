@@ -72,8 +72,8 @@ from ux_dom.ui.channel_bridge import (
 # Morph target
 stamp_region(Card(...), uid="Cart:panel")
 
-# Action control (signed caps when channel + host present)
-live_button("Refresh", action="Cart.refresh", target="Cart:panel")
+# Action control; host= (your Channel) signs it
+live_button("Refresh", action="Cart.refresh", target="Cart:panel", host=ch)
 
 # Progressive form: HTML POST always; Channel attrs when peer present
 public_form(Input(name="sku"), action="cart.add", href="/actions/cart.add")
@@ -82,7 +82,7 @@ public_form(Input(name="sku"), action="cart.add", href="/actions/cart.add")
 Without `uxchannel` installed:
 
 - Kit still renders fully
-- `live_button` emits stub `data-channel-action` attrs
+- `live_button` without `host` carries the action attrs, but no signed Cap
 - `public_form` remains a valid POST form
 - No hard dependency — optional power-up
 

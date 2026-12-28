@@ -24,18 +24,14 @@
   },
   "imports_external": {
    "function_level": {
-    "stdlib": [
-     "re"
-    ],
     "ux-channel": [
-     "ux_channel",
-     "ux_channel.components.primitive",
-     "ux_channel.html"
+     "ux_channel"
     ]
    },
    "module_level": {
     "stdlib": [
      "__future__",
+     "json",
      "typing"
     ]
    },
@@ -64,14 +60,8 @@
    "to_fragment"
   ],
   "symbols": {
-   "_parse_attr_string": {
-    "doc": "Best-effort parse ``k=\"v\"`` pairs from channel helpers.",
-    "kind": "function",
-    "public": false,
-    "signature": "(s: str) -> dict[str, str]"
-   },
    "action_button_attrs": {
-    "doc": "Return HTML attrs for a channel action control.",
+    "doc": "Return the unescaped HTML attrs of a channel action control, for ``**kwargs``.",
     "kind": "function",
     "public": true,
     "signature": "(action: str, *, host: Any=None, trust: Optional[Mapping[str, Any]]=None, target: Optional[str]=None) -> dict[str, str]"
