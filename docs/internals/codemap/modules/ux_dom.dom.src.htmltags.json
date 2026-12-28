@@ -211,6 +211,7 @@
    "del_",
    "details",
    "dfn",
+   "dialog",
    "div",
    "dl",
    "dt",
@@ -678,6 +679,15 @@
      "html_tag"
     ],
     "doc": "The dfn element represents the defining instance of a term. The paragraph,",
+    "kind": "class",
+    "methods": {},
+    "public": true
+   },
+   "dialog": {
+    "bases": [
+     "html_tag"
+    ],
+    "doc": "The dialog element represents a box or window that the user can answer or",
     "kind": "class",
     "methods": {},
     "public": true
