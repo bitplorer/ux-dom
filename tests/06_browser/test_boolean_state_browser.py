@@ -16,7 +16,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from ux_dom.dom import button, defHTML, details, form, input_, option, select, summary
+from ux_dom.dom import button, defHTML, details, dialog, form, input_, option, select, summary
 from ux_dom.elements import CheckboxInput, RadioInput
 
 from browser_gate import NODE, require_browser
@@ -37,6 +37,7 @@ CASES = {
     "readonly": (lambda v: input_(readonly=v), "input", "readOnly"),
     "multiple": (lambda v: select(option("a"), multiple=v), "select", "multiple"),
     "open": (lambda v: details(summary("s"), open=v), "details", "open"),
+    "dialog open": (lambda v: dialog("d", open=v), "dialog", "open"),
     "novalidate": (lambda v: form(novalidate=v), "form", "noValidate"),
     "formnovalidate": (lambda v: button("b", formnovalidate=v), "button", "formNoValidate"),
     "autofocus": (lambda v: input_(autofocus=v), "input", "autofocus"),
