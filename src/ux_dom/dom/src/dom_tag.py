@@ -324,12 +324,12 @@ class dom_tag(object):
         elif isinstance(key, str):
             if key.lower() in self.boolean_attributes:
                 value = boolean_attr_value(key, value)
-            elif is_true_false_attr(key):
+            elif words := true_false_words(key):
                 if value is None:
                     self.attributes.pop(key, None)
                     return
                 if isinstance(value, bool):
-                    value = "true" if value else "false"
+                    value = words[not value]
             self.attributes[key] = value
         else:
             raise TypeError(
@@ -1022,12 +1022,12 @@ class dom_tag(object):
         attribute = cls.clean_attribute(attribute)
 
         # An HTML boolean attribute keeps True (_set_attribute checks it and
-        # the renderer writes name="name"), and so does one with the texts
-        # "true" and "false". Any other True becomes its name.
+        # the renderer writes name="name"), and so does one with words for
+        # True and False. Any other True becomes its name.
         if (
             value is True
             and attribute.lower() not in cls.boolean_attributes
-            and not is_true_false_attr(attribute)
+            and not true_false_words(attribute)
         ):
             # Other flags use name=name; WC flags need "true" for JS.
             if attribute in {
@@ -1077,8 +1077,8 @@ from ux_dom.dom.src.utils.dom_util import (
     checked_attr_name,
     checked_tag_name,
     escape,
-    is_true_false_attr,
     safe_attr_value,
+    true_false_words,
 )
 
 dom_tag.boolean_attributes = BOOLEAN_ATTRIBUTES
