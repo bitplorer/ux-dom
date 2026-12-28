@@ -72,10 +72,11 @@ from ux_dom.ui.channel_bridge import (
 # Morph target
 stamp_region(Card(...), uid="Cart:panel")
 
-# Action control; host= (your Channel) signs it
+# Action control; host= (your Channel) signs it. The Cap is for any visitor and can be used
+# again: for one with sub= or once=, pass Button(..., **ch.control(...).as_dict())
 live_button("Refresh", action="Cart.refresh", target="Cart:panel", host=ch)
 
-# Progressive form: HTML POST always; Channel attrs when peer present
+# Progressive form: HTML POST, and always the Channel attrs, without a Cap
 public_form(Input(name="sku"), action="cart.add", href="/actions/cart.add")
 ```
 
