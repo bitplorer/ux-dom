@@ -27,6 +27,26 @@ async def _streamed(node):
 @pytest.mark.parametrize("name", NAMES)
 @pytest.mark.parametrize("value, text", [*VALUES, (None, None)], ids=repr)
 def test_every_way_to_write_one(name, value, text):
+    _every_way(name, value, text)
+
+
+WORDS = {
+    "translate": ("yes", "no"),
+    **dict.fromkeys(["autocomplete", "autocapitalize", "autocorrect"], ("on", "off")),
+    **dict.fromkeys(
+        ["focusable", "hx-boost", "hx-push-url", "hx-replace-url", "hx-history", "hx-validate"], ("true", "false")
+    ),
+}
+
+
+@pytest.mark.parametrize("name", WORDS)
+@pytest.mark.parametrize("value", [True, False, None, "/a-text"])
+def test_an_attribute_with_its_own_words(name, value):
+    text = {True: WORDS[name][0], False: WORDS[name][1]}.get(value, value)
+    _every_way(name, value, None if text is None else f'="{text}"')
+
+
+def _every_way(name, value, text):
     want = "<div></div>" if text is None else f"<div {name}{text}></div>"
     key = name.replace("-", "_")
     assigned, added = div(**{key: "old"}), div()
@@ -52,7 +72,7 @@ def test_parsed_html_keeps_its_text():
 
 
 def test_the_other_attributes_are_as_before():
-    node = div(hidden=True, x_cloak=True, hx_boost=False)
+    node = div(hidden=True, x_cloak=True, hx_get=False)
     assert _html(node) == '<div hidden="hidden" x-cloak="x-cloak"></div>'
 
 

@@ -190,15 +190,24 @@ BOOLEAN_ATTRIBUTES: frozenset[str] = frozenset(
 )
 
 
-def is_true_false_attr(name):
-    """``True`` / ``False`` are the texts ``true`` / ``false`` here, and ``None`` omits it.
+_TRUE_FALSE = ("true", "false")
+_TRUE_FALSE_WORDS = {
+    **dict.fromkeys(("contenteditable", "draggable", "spellcheck", "writingsuggestions"), _TRUE_FALSE),
+    "focusable": _TRUE_FALSE,  # SVG
+    **dict.fromkeys(("hx-boost", "hx-history", "hx-push-url", "hx-replace-url", "hx-validate"), _TRUE_FALSE),
+    **dict.fromkeys(("autocapitalize", "autocomplete", "autocorrect"), ("on", "off")),
+    "translate": ("yes", "no"),
+}
+
+
+def true_false_words(name):
+    """The texts for ``True`` and ``False`` on this attribute, where ``None`` omits it; else None.
 
     Leaving one out is not the same as ``false``: a button without ``aria-expanded``
     opens nothing. ``set_attr`` of ux-channel has the same list.
     """
-    return name.lower().startswith(("aria-", "data-")) or name.lower() in {
-        "contenteditable", "draggable", "spellcheck", "writingsuggestions",
-    }
+    name = name.lower()
+    return _TRUE_FALSE if name.startswith(("aria-", "data-")) else _TRUE_FALSE_WORDS.get(name)
 
 
 def boolean_attr_value(name, value):

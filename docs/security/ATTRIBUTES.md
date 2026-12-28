@@ -107,6 +107,9 @@ tags are not governed. Browser check:
 `draggable`, `spellcheck` and `writingsuggestions`.** `aria_expanded=True` renders
 `aria-expanded="true"` and `False` renders `aria-expanded="false"`; `None` omits
 the attribute. A screen reader takes "closed" and "cannot open" as two things.
+SVG `focusable` and `hx-boost`, `hx-push-url`, `hx-replace-url`, `hx-history` and
+`hx-validate` do the same; `translate` gets `yes` / `no`, and `autocomplete`,
+`autocapitalize` and `autocorrect` get `on` / `off`.
 `set_attr` of ux-channel follows the same rule, so a painted and a patched
 element agree.
 
