@@ -198,6 +198,4 @@ distribution = "ux-channel"
 imports = "ux_channel"
 names = [
   "ux_channel",
-  "ux_channel.components.primitive:region_attrs",
-  "ux_channel.html:action_attrs",
 ]

@@ -4,6 +4,7 @@
    "docs/adr/OWNERSHIP_COUNCIL.md",
    "docs/reference/UI.md",
    "examples/ux_kit/app/routes/index.py",
+   "tests/02_document_plugins/test_channel_bridge_attrs.py",
    "tests/02_document_plugins/test_ui_battery.py",
    "tests/02_document_plugins/test_ui_kit.py",
    "tests/02_document_plugins/test_ui_kit_defects.py",
