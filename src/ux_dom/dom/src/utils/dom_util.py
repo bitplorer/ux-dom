@@ -190,6 +190,17 @@ BOOLEAN_ATTRIBUTES: frozenset[str] = frozenset(
 )
 
 
+def is_true_false_attr(name):
+    """``True`` / ``False`` are the texts ``true`` / ``false`` here, and ``None`` omits it.
+
+    Leaving one out is not the same as ``false``: a button without ``aria-expanded``
+    opens nothing. ``set_attr`` of ux-channel has the same list.
+    """
+    return name.lower().startswith(("aria-", "data-")) or name.lower() in {
+        "contenteditable", "draggable", "spellcheck", "writingsuggestions",
+    }
+
+
 def boolean_attr_value(name, value):
     """``True`` stays, ``False`` / ``None`` become ``False`` (omitted); else ``TypeError``."""
     if value is True or value is False:

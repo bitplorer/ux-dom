@@ -144,7 +144,7 @@ class CharInput(component.Component):
             placeholder=placeholder if placeholder not in ["", None] else False,
             minlength=min_length if min_length not in ["null", None] else False,
             maxlength=max_length if max_length not in ["null", None] else False,
-            spellcheck=spell_check if spell_check not in ["null", None] else False,
+            spellcheck=spell_check if spell_check != "null" else None,
             pattern=pattern if pattern not in ["null", None] else False,
             className=className if className else False,
             value=value if value not in ["", None] else False,
