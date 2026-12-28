@@ -216,6 +216,7 @@ __all__ = [
     "meter",
     "details",
     "summary",
+    "dialog",
     "command",
     "menu",
     "font",
@@ -1709,6 +1710,15 @@ class summary(html_tag):
     """
     The summary element represents a summary, caption, or legend for the rest of
     the contents of the summary element's parent details element, if any.
+    """
+
+    pass
+
+
+class dialog(html_tag):
+    """
+    The dialog element represents a box or window that the user can answer or
+    close. ``open=True`` shows it.
     """
 
     pass
