@@ -133,6 +133,7 @@
    "tests/07_resilience/test_svg_animation_urls.py",
    "tests/07_resilience/test_tag_names_no_builtin_shadow.py",
    "tests/07_resilience/test_text_state_parents.py",
+   "tests/07_resilience/test_true_false_attributes.py",
    "tests/07_resilience/test_unsafe_url_attrs.py",
    "tests/07_resilience/test_xhtml_mode_absent.py",
    "tests/fixtures/auth_xelements.py",
@@ -211,6 +212,7 @@
    "del_",
    "details",
    "dfn",
+   "dialog",
    "div",
    "dl",
    "dt",
@@ -678,6 +680,15 @@
      "html_tag"
     ],
     "doc": "The dfn element represents the defining instance of a term. The paragraph,",
+    "kind": "class",
+    "methods": {},
+    "public": true
+   },
+   "dialog": {
+    "bases": [
+     "html_tag"
+    ],
+    "doc": "The dialog element represents a box or window that the user can answer or",
     "kind": "class",
     "methods": {},
     "public": true
