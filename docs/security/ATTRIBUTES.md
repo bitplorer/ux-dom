@@ -103,6 +103,13 @@ but are enumerated or belong to htmx / Alpine (`hidden="until-found"`,
 tags are not governed. Browser check:
 `tests/06_browser/test_boolean_state_browser.py`.
 
+**`True` and `False` are texts on `aria-*`, `data-*`, `contenteditable`,
+`draggable`, `spellcheck` and `writingsuggestions`.** `aria_expanded=True` renders
+`aria-expanded="true"` and `False` renders `aria-expanded="false"`; `None` omits
+the attribute. A screen reader takes "closed" and "cannot open" as two things.
+`set_attr` of ux-channel follows the same rule, so a painted and a patched
+element agree.
+
 **Never spread untrusted keys as attributes.** Name validation only stops a
 name from breaking out of the tag. A valid name can still be dangerous on its
 own: `onclick`, `@click`, `hx-on:*`, `x-html` and friends run script or

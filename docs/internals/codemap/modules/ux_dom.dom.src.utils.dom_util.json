@@ -340,6 +340,12 @@
     "public": true,
     "signature": "(f)"
    },
+   "is_true_false_attr": {
+    "doc": "``True`` / ``False`` are the texts ``true`` / ``false`` here, and ``None`` omits it.",
+    "kind": "function",
+    "public": false,
+    "signature": "(name)"
+   },
    "lazy": {
     "bases": [
      "dom_tag"

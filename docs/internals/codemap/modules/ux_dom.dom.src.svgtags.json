@@ -23,7 +23,8 @@
    "tests/07_resilience/test_single_tag_registry.py",
    "tests/07_resilience/test_svg_animation_urls.py",
    "tests/07_resilience/test_tag_names_no_builtin_shadow.py",
-   "tests/07_resilience/test_text_state_parents.py"
+   "tests/07_resilience/test_text_state_parents.py",
+   "tests/07_resilience/test_true_false_attributes.py"
   ],
   "doc": "This module consists of classes specific to HTML5-SVG Elements. In general this module does not include",
   "exported_as": [],
