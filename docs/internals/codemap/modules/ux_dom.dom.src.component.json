@@ -29,6 +29,7 @@
    "tests/01_core/test_async_render_parity.py",
    "tests/01_core/test_builtin_mro_behaviour.py",
    "tests/01_core/test_component_capabilities.py",
+   "tests/01_core/test_custom_elements_auth_complex.py",
    "tests/01_core/test_extract_by_id.py",
    "tests/01_core/test_find_lazy_membership.py",
    "tests/01_core/test_full_mro_behaviour_integration.py",
@@ -123,7 +124,6 @@
     ],
     "stdlib": [
      "__future__",
-     "copy",
      "dataclasses",
      "functools",
      "inspect",
@@ -131,8 +131,7 @@
      "pathlib",
      "textwrap",
      "typing",
-     "warnings",
-     "weakref"
+     "warnings"
     ]
    },
    "type_checking": {}
@@ -148,8 +147,7 @@
     "ux_dom.dom.src.htmltags",
     "ux_dom.dom.src.jinjatags",
     "ux_dom.dom.src.svgtags",
-    "ux_dom.dom.src.utils.dom_util",
-    "ux_dom.utils.parameters"
+    "ux_dom.dom.src.utils.dom_util"
    ],
    "type_checking": []
   },
@@ -228,10 +226,20 @@
       "kind": "function",
       "signature": "(self, *args)"
      },
+     "_attach": {
+      "doc": "",
+      "kind": "function",
+      "signature": "(self, child)"
+     },
      "_clear": {
       "doc": "",
       "kind": "function",
       "signature": "(self)"
+     },
+     "_content": {
+      "doc": "",
+      "kind": "function",
+      "signature": "(self, args, kwargs)"
      },
      "_delete_attribute": {
       "doc": "",
@@ -259,15 +267,15 @@
       "kind": "function",
       "signature": "(cls, file_name: Union[str, Path]) -> str"
      },
-     "_own_fields": {
-      "doc": "",
-      "kind": "function",
-      "signature": "(self, exclude=None) -> dict"
-     },
      "_set_attribute": {
       "doc": "",
       "kind": "function",
       "signature": "(self, key, value)"
+     },
+     "_start": {
+      "doc": "",
+      "kind": "function",
+      "signature": "(self, args, kwargs)"
      },
      "call": {
       "doc": "This is basically a placeholder for using websocket communications.",
@@ -293,7 +301,7 @@
       "signature": "(self, *args, **kwargs)"
      },
      "to_dict": {
-      "doc": "The component's own fields, copied. Tags and what cannot be copied are not.",
+      "doc": "The component's own fields and their values.",
       "kind": "function",
       "signature": "(self, exclude=None) -> dict"
      }
@@ -313,19 +321,14 @@
       "signature": "(self, *args)"
      },
      "_add_attrs_to_child": {
-      "doc": "``taken``: the nodes of a ``ReactiveComponent`` that have them, by id. One that comes",
-      "kind": "function",
-      "signature": "(self, child: Union[extension.Tags, dom_tag], attributes: dict, *, apply_unique: bool=True, taken: Union[WeakValueDictionary, None]=None)"
-     },
-     "_hand_on": {
       "doc": "",
       "kind": "function",
-      "signature": "(self, child, attributes: dict, apply_unique: bool, taken)"
+      "signature": "(self, child: Union[extension.Tags, dom_tag], *, apply_unique: bool=True)"
      },
-     "_merge_attrs": {
+     "_add_attrs_to_tag": {
       "doc": "",
       "kind": "function",
-      "signature": "(self, child, attributes: dict, *, apply_unique: bool)"
+      "signature": "(self, child, *, apply_unique: bool)"
      },
      "render": {
       "doc": "",
@@ -360,99 +363,68 @@
      "Component"
     ],
     "decorators": [
-     "dataclass(eq=False)"
+     "dataclass(eq=False, init=False)"
     ],
-    "doc": "Component that re-renders when field state changes.",
+    "doc": "Component that calls ``render()`` at every paint, with its fields as they are then.",
     "kind": "class",
     "methods": {
-     "__init__": {
+     "__contains__": {
       "doc": "",
       "kind": "function",
-      "signature": "(self, *args, **kwargs)"
+      "signature": "(self, item)"
      },
      "__post_init__": {
-      "doc": "Dataclass hook: ensure render ran, then snapshot field state.",
+      "doc": "",
       "kind": "function",
       "signature": "(self, *args, **kwargs)"
      },
-     "_attach_render_result": {
-      "doc": "Attach ``render()`` output the same way ``Component.__init__`` does.",
+     "_add": {
+      "doc": "",
       "kind": "function",
-      "signature": "(self, elements) -> None"
+      "signature": "(self, *args)"
      },
-     "_check_states_and_update": {
-      "doc": "Re-render when a dataclass field differs from last commit.",
+     "_arguments": {
+      "doc": "What ``render()`` gets now: the fields, or without fields what the component got.",
       "kind": "function",
-      "signature": "(self) -> None"
+      "signature": "(self)"
      },
-     "_check_states_and_update_locked": {
+     "_build": {
       "doc": "",
       "kind": "function",
       "signature": "(self) -> None"
      },
-     "_get_param": {
+     "_delete_attribute": {
       "doc": "",
       "kind": "function",
-      "signature": "(self, function, new_kwargs)"
+      "signature": "(self, key)"
      },
-     "_get_states": {
+     "_find": {
       "doc": "",
       "kind": "function",
-      "signature": "(self) -> dict"
+      "signature": "(self, tag=None, **kwargs)"
      },
-     "_keep_groups": {
-      "doc": "Only what these groups gave stays; the tags are built again without the rest.",
-      "kind": "function",
-      "signature": "(self, groups: set) -> None"
-     },
-     "_note_rendered": {
+     "_matches": {
       "doc": "",
       "kind": "function",
-      "signature": "(self, extras=()) -> None"
-     },
-     "_re_render": {
-      "doc": "Rebuild the tree from ``states``. If that fails, the old tree stays.",
-      "kind": "function",
-      "signature": "(self, **states) -> extension.Tags"
+      "signature": "(self, *args, **kwargs)"
      },
      "_render": {
       "doc": "",
       "kind": "function",
       "signature": "(self, sb, indent_level=1, indent_str='  ', pretty=True, _seen=None)"
      },
-     "_render_call": {
-      "doc": "Invoke ``render`` with resolved args/kwargs from state dict.",
-      "kind": "function",
-      "signature": "(self, states: dict)"
-     },
-     "_root": {
-      "doc": "The tag that a chain of components ends in, or the last one if it has several tags.",
-      "kind": "function",
-      "signature": "(self)"
-     },
      "_set_attribute": {
       "doc": "",
       "kind": "function",
       "signature": "(self, key, value)"
      },
-     "_snapshot_states": {
+     "_start": {
       "doc": "",
       "kind": "function",
-      "signature": "(self) -> None"
-     },
-     "_tree": {
-      "doc": "Every node from here on with its children and attributes, to put them back.",
-      "kind": "function",
-      "signature": "(self) -> list"
+      "signature": "(self, args, kwargs)"
      }
     },
     "public": true
-   },
-   "_copied": {
-    "doc": "A copy to compare with later. A tag stays itself: its copy would take the whole page along.",
-    "kind": "function",
-    "public": false,
-    "signature": "(value)"
    },
    "_flat": {
     "doc": "``args`` with every iterable that ``add()`` would read opened, once.",
@@ -460,8 +432,8 @@
     "public": false,
     "signature": "(args)"
    },
-   "_leave_groups": {
-    "doc": "``node`` moves to another group: what the groups around it gave does not go along.",
+   "_groups_around": {
+    "doc": "Each ``Fragment`` around ``node``, nearest first, and whether its ``id`` is for ``node``.",
     "kind": "function",
     "public": false,
     "signature": "(node)"
@@ -486,6 +458,12 @@
     "kind": "function",
     "public": false,
     "signature": "(arg: str)"
+   },
+   "_tags": {
+    "doc": "What ``nodes`` put into the HTML: tags, and each ``ReactiveComponent`` as itself.",
+    "kind": "function",
+    "public": false,
+    "signature": "(nodes)"
    },
    "merge_x_data": {
     "doc": "Both ``x-data`` as one dict; ``second`` wins a key.",

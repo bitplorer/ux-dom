@@ -14,7 +14,7 @@ Version: **0.2.0** (ux-dom production line).
 - [x] Boolean True/False/None + dict JSON attrs + multiline class collapse
 - [x] `Component` transparent `_entry` + hash/eq rules
 - [x] `Fragment` / `MergeClassAttribute` / Alpine `DataSet`
-- [x] `ReactiveComponent` re-render
+- [x] `ReactiveComponent`: `render()` at every paint
 - [x] `HtmlDocument` placeholders + XTemplate/WC hoist
 - [x] `__render__` / `__async_render__` / `async with` (`__aenter__` / `__aexit__`)
 - [x] `uniqueid`, SVG tags, CSS tags, `defHTML` parse path

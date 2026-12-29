@@ -7,7 +7,7 @@
 
 * Component: render() returns a DOM tree; dataclass fields supported.
 * Fragment: invisible shell (render_tag=False); unique attrs applied once.
-* ReactiveComponent: field mutation re-renders; fail-closed rollback on error.
+* ReactiveComponent: keeps its fields only; render() runs at every paint.
 
 Concurrent mutate/serialize uses per-root locks via dom_tag paths.
 See docs/guides/COMPONENTS.md and docs/guides/REACTIVE.md.

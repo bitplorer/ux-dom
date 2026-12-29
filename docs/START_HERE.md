@@ -66,7 +66,7 @@ uxdom profile
 | Piece | Role |
 |-------|------|
 | **`Component`** | `render()` → DOM tree |
-| **`ReactiveComponent`** | Field mutation re-renders on serialize |
+| **`ReactiveComponent`** | `render()` runs at every paint, with the fields of that moment |
 | **`document(*content)`** | HTML shell SSoT |
 | **`XElement`** | Custom element + definitions |
 

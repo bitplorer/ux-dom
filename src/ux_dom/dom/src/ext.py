@@ -893,8 +893,8 @@ class Tags(dom_tag, dom1core):
     def _walk_steps(self, indent_level, indent_str, pretty, _seen):
         """One node's compact tokens; a child tag is yielded as
         ``(child, indent_level)`` for ``_walk_render_tokens`` to expand."""
-        # Overridden hooks (StyleTags dialects, ReactiveComponent's pre-serialize
-        # refresh) only run inside ``_render``.
+        # Overridden hooks (StyleTags dialects, ReactiveComponent's
+        # render()) only run inside ``_render``.
         cls = type(self)
         delegate = _walker_delegates.get(cls)
         if delegate is None:

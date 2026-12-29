@@ -88,7 +88,7 @@ Details: [MEMBERSHIP.md](../internals/MEMBERSHIP.md).
 
 ## ReactiveComponent
 
-See [REACTIVE.md](REACTIVE.md) for stateful re-render components.
+See [REACTIVE.md](REACTIVE.md) for components that call `render()` at every paint.
 
 ## Fragment
 

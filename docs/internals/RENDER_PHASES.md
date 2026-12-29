@@ -15,12 +15,12 @@ Page = Component → render() builds div(…)     # phase BUILD
 str(page)        → __render__ walks tokens    # phase SERIALIZE
 ```
 
-Calling `str` twice does **not** call `Component.render` again.  
+Calling `str` twice does **not** call `Component.render` again (a `ReactiveComponent` is the exception).  
 Building an XElement host does **not** re-run definition `render` (registry SSoT).
 
 ## Real paths that *can* re-run build `render`
 
-1. **`ReactiveComponent`** — intentional: state change → `_re_render()` → `render()` again.
+1. **`ReactiveComponent`** — intentional: it keeps no tags, so each paint and each `get()` / `in` calls `render()`.
 2. **Manual** `Component.__init__` / reconstructing the component.
 
 ## Serialize guards (locked by tests)
