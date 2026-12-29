@@ -43,6 +43,7 @@
    "tests/01_core/test_public_dom_seam.py",
    "tests/01_core/test_raw_text_elements.py",
    "tests/01_core/test_reactive_component.py",
+   "tests/01_core/test_reactive_old_content.py",
    "tests/01_core/test_reactive_stress_chaos.py",
    "tests/01_core/test_regression_guards.py",
    "tests/01_core/test_render_phases.py",
@@ -122,6 +123,7 @@
     ],
     "stdlib": [
      "__future__",
+     "copy",
      "dataclasses",
      "functools",
      "inspect",
@@ -225,11 +227,6 @@
       "kind": "function",
       "signature": "(self, *args)"
      },
-     "_asdict": {
-      "doc": "",
-      "kind": "function",
-      "signature": "(self, exclude=None) -> dict"
-     },
      "_clear": {
       "doc": "",
       "kind": "function",
@@ -261,6 +258,11 @@
       "kind": "function",
       "signature": "(cls, file_name: Union[str, Path]) -> str"
      },
+     "_own_fields": {
+      "doc": "",
+      "kind": "function",
+      "signature": "(self, exclude=None) -> dict"
+     },
      "_set_attribute": {
       "doc": "",
       "kind": "function",
@@ -290,7 +292,7 @@
       "signature": "(self, *args, **kwargs)"
      },
      "to_dict": {
-      "doc": "",
+      "doc": "The component's own fields, copied. Tags and what cannot be copied are not.",
       "kind": "function",
       "signature": "(self, exclude=None) -> dict"
      }
@@ -312,7 +314,7 @@
      "_add_attrs_to_child": {
       "doc": "",
       "kind": "function",
-      "signature": "(self, child: Union[extension.Tags, dom_tag], *, apply_unique: bool=True)"
+      "signature": "(self, child: Union[extension.Tags, dom_tag], *, apply_unique: bool=True, attributes: Union[dict, None]=None)"
      },
      "render": {
       "doc": "",
@@ -368,7 +370,7 @@
       "signature": "(self, elements) -> None"
      },
      "_check_states_and_update": {
-      "doc": "Re-render when dataclass field snapshot differs from last commit.",
+      "doc": "Re-render when a dataclass field differs from last commit.",
       "kind": "function",
       "signature": "(self) -> None"
      },
@@ -388,7 +390,7 @@
       "signature": "(self) -> dict"
      },
      "_re_render": {
-      "doc": "Rebuild tree from current state.",
+      "doc": "Rebuild the tree from ``states``. If that fails, the old tree stays.",
       "kind": "function",
       "signature": "(self, **states) -> extension.Tags"
      },
@@ -402,6 +404,11 @@
       "kind": "function",
       "signature": "(self, states: dict)"
      },
+     "_root": {
+      "doc": "The tag that a chain of components ends in, or the last one if it has several tags.",
+      "kind": "function",
+      "signature": "(self)"
+     },
      "_set_attribute": {
       "doc": "",
       "kind": "function",
@@ -414,6 +421,12 @@
      }
     },
     "public": true
+   },
+   "_copied": {
+    "doc": "A copy to compare with later. A tag stays itself: its copy would take the whole page along.",
+    "kind": "function",
+    "public": false,
+    "signature": "(value)"
    },
    "_markdown_converter": {
     "doc": "Resolve ``markdown=`` (when ``render`` does not take it) to a converter.",

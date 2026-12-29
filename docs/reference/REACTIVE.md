@@ -35,6 +35,8 @@ assert "1" in str(c)
 3. Mutate fields on the instance; serialize / `str()` triggers re-render.
 4. Do **not** name methods `add` if you need `Component.add` for children —
    use `increment` / `bump` / etc.
+5. **One instance per page and visitor.** The instance is the state: whoever paints it next sees the
+   last values. Attributes that a group gave its tags stay on it as well.
 
 ## Alternate pattern (``super().__init__``)
 
@@ -53,9 +55,11 @@ Prefer the natural API without a custom `__post_init__`.
 ## Internals
 
 - State snapshot: `_ux_dom_states` (not DOM attributes).
-- Re-render preserves parent slot and extra children appended after the root.
-- Avoid deep graphs of ReactiveComponent embedding Document (historical
-  `to_dict` / deepcopy recursion).
+- To see a change, the component copies its own fields and compares them, not the page around it.
+  A tag in a field, or a value that cannot be copied (a lock, a connection), is not copied: only
+  another one counts as a change, not a change inside it. `render()` gets the real values.
+- Children added by hand stay, after the children of the new `render()`. An attribute that you set on
+  the component by hand goes with the old tag; one that a `Fragment` or `DataSet` gave is given again.
 
 See also [COMPONENTS.md](COMPONENTS.md).
 
@@ -67,8 +71,8 @@ See also [COMPONENTS.md](COMPONENTS.md).
    list (that used to break on the next update with `list has no attribute add`).
 3. **Re-entrancy:** nested updates during an in-flight re-render are ignored
    (prevents storm loops from `_set_attribute` / render hooks).
-4. **Extras:** children appended onto a single-root entry after first paint are
-   preserved across re-renders when possible.
+4. **Extras:** children added after the first paint stay across re-renders. The children of the old
+   `render()` go, also when the new one returns fewer.
 5. **XSS:** field values still go through normal tag escaping — never treat
    ReactiveComponent as an HTML-trust boundary bypass.
 
