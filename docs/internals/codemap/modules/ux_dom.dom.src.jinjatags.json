@@ -29,6 +29,9 @@
    "module_level": {
     "Jinja2": [
      "jinja2.sandbox"
+    ],
+    "stdlib": [
+     "re"
     ]
    },
    "type_checking": {}
@@ -305,7 +308,7 @@
     "doc": "Text of the tree for Jinja: only ``live`` text keeps its braces.",
     "kind": "function",
     "public": false,
-    "signature": "(text, live)"
+    "signature": "(text, live, raw_text)"
    },
    "_finish": {
     "doc": "",

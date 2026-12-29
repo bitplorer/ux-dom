@@ -839,7 +839,9 @@ class dom_text(dom_tag):
 
     def _render(self, sb, *a, **kw):
         # Missing ``escaped`` fails closed: the node is data, not template code.
-        sb.append(_for_export(self.text, live=not getattr(self, "escaped", True)))
+        live = not getattr(self, "escaped", True)
+        raw_text = getattr(type(self.parent), "raw_text", None) is not None
+        sb.append(_for_export(self.text, live, raw_text))
         return sb
 
 

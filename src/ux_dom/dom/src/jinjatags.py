@@ -9,6 +9,8 @@
 Delimiter spacing is intentional; see tests for exact contracts.
 """
 
+import re
+
 from jinja2.sandbox import SandboxedEnvironment
 
 from ux_dom.dom.src.dom_tag import _export_text, dom_tag
@@ -217,9 +219,11 @@ def _protect(text):
     )
 
 
-def _export(text, live):
+def _export(text, live, raw_text):
     """Text of the tree for Jinja: only ``live`` text keeps its braces."""
     text = _protect(text)
+    if raw_text and not live:
+        return re.sub("[{}]", r"{{'\g<0>'}}", text)
     return text if live else text.replace("{", _LBRACE).replace("}", _RBRACE)
 
 

@@ -92,14 +92,15 @@ class dom_string(str):
 # holds the node, so its id cannot be reused while the render runs).
 _NAMESPACE_MEMO: ContextVar = ContextVar("ux_dom_namespace_memo", default=None)
 
-# ``render_jinja`` sets it: ``(text, live) -> text``, applied to all text a
-# render writes. ``live`` text is template code, the rest is data.
+# ``render_jinja`` sets it: ``(text, live, raw_text) -> text``, applied to all
+# text a render writes. ``live`` text is template code, the rest is data;
+# ``raw_text`` is data in ``<style>`` / ``<script>``, where no entity is decoded.
 _EXPORT_TEXT: ContextVar = ContextVar("ux_dom_export_text", default=None)
 
 
-def _for_export(text, live=False):
+def _for_export(text, live=False, raw_text=False):
     change = _EXPORT_TEXT.get()
-    return text if change is None else change(text, live)
+    return text if change is None else change(text, live, raw_text)
 
 
 @contextmanager
@@ -109,6 +110,15 @@ def _export_text(change):
         yield
     finally:
         _EXPORT_TEXT.reset(token)
+
+
+def _export_value(value, make, raw_text=False):
+    """``make(value)`` as data. A tag (``href=Var("link")``) has exported its own text."""
+    if isinstance(value, dom_tag) or _EXPORT_TEXT.get() is None:
+        return make(value)
+    with _export_text(None):  # what the value renders itself is a plain result
+        text = make(value)
+    return _for_export(text, raw_text=raw_text)
 
 
 _SURROGATE = re.compile("[\ud800-\udfff]")
@@ -967,9 +977,10 @@ class dom_tag(object):
                 attribute = checked_attr_name(attribute)
                 if value is True and attribute.lower() in self.boolean_attributes:
                     value = attribute
-                safe = safe_attr_value(attribute, value, name)
-                live = isinstance(value, dom_tag)
-                text = _for_export(escape(str(safe), True), live)
+                text = _export_value(
+                    value,
+                    lambda v: escape(str(safe_attr_value(attribute, v, name)), True),
+                )
                 sb.append(' %s="%s"' % (_for_export(attribute), text))
 
         sb.append(">")
@@ -1000,7 +1011,7 @@ class dom_tag(object):
                     sb.append(indent_str * indent_level)
                 child._render(sb, indent_level, indent_str, pretty, _seen=_seen)
             else:
-                sb.append(_for_export(str(child)))
+                sb.append(_export_value(child, str))
 
         return inline
 

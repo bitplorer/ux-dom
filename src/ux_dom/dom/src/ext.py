@@ -29,7 +29,7 @@ from jinja2.utils import htmlsafe_json_dumps
 from markupsafe import Markup
 
 from ux_dom.dom.src.dom1core import dom1core
-from ux_dom.dom.src.dom_tag import _NAMESPACE_MEMO, _for_export, dom_tag
+from ux_dom.dom.src.dom_tag import _NAMESPACE_MEMO, _export_value, _for_export, dom_tag
 from ux_dom.dom.src.utils.dom_util import (
     dom_text,
     escape,
@@ -486,18 +486,19 @@ class Tags(dom_tag, dom1core):
             if value is None:
                 yield " %s" % shown
                 continue
-            live = isinstance(value, dom_tag)  # ``href=Var("link")``
             if attribute == "class":
                 value = self._wrap_attr_value(
                     value, indent_level, indent_str, pretty
                 )
             if not isinstance(value, (dict, list)):
-                value = safe_attr_value(attribute, value, name)
-                if self.safe_attributes.get(attribute, True):
-                    text = escape(str(value), True)
-                else:
-                    text = escape_attr_minimal(value)
-                yield ' %s="%s"' % (shown, _for_export(text, live))
+
+                def attr_text(value):
+                    value = safe_attr_value(attribute, value, name)
+                    if self.safe_attributes.get(attribute, True):
+                        return escape(str(value), True)
+                    return escape_attr_minimal(value)
+
+                yield ' %s="%s"' % (shown, _export_value(value, attr_text))
             else:
                 # The JSON text is what the browser reads (SMIL splits it on
                 # ``;``), so the URL check runs on it, not on the object (#86).
@@ -1207,11 +1208,13 @@ class StyleTags(Tags):
             if (
                 value is not False and value is not None
             ):  # False values must be omitted completely
-                safe = self._css_value(attribute, value)
-                sb.append(attribute_joiner % (attribute, safe))
+                safe = _export_value(
+                    value, lambda v: self._css_value(attribute, v), raw_text=True
+                )
+                sb.append(attribute_joiner % (_for_export(attribute), safe))
 
             if value is None:  # a bare (minimized) attribute
-                sb.append(" %s" % attribute)
+                sb.append(" %s" % _for_export(attribute))
         return sb
 
     @staticmethod

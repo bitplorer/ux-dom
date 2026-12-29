@@ -757,7 +757,8 @@ class StringToHTML(object):
             # ``already_escaped`` text must not go through ``escape()`` again.
             # Character references are in that bucket. Raw data is escaped
             # first, so ``<`` cannot reopen a tag.
-            dom_text(text, escape=False if already_escaped else True)
+            # Either way it is data, never template code (``escaped``).
+            dom_text(text, escape=not already_escaped).escaped = True
         return tag
 
     def _unwrap(self, token, tag):
@@ -845,7 +846,7 @@ class StringToHTML(object):
                     with node or ext.PlaceholderTag() as node:  # type: ignore[assignment]
                         # Braced text is text. Jinja stays the tag DSL or
                         # raw(), not a hole in this parser.
-                        dom_text(escape(data), escape=False)
+                        dom_text(escape(data), escape=False).escaped = True
                     frame[0] = node
                 continue
 
@@ -905,7 +906,7 @@ class StringToHTML(object):
                 # Raw text, checked by ``_style_text``: verbatim, never escaped.
                 if css:
                     with child:
-                        dom_text(css, escape=False)
+                        dom_text(css, escape=False).escaped = True
                 if node is not None:
                     node._add(child)
                 continue

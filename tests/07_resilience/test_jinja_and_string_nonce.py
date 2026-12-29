@@ -8,9 +8,12 @@ import random
 
 import pytest
 
-from ux_dom import ReactiveComponent
-from ux_dom.dom import a, comment, div, li, p, script, span
+from ux_dom import Fragment, ReactiveComponent
+from ux_dom.dom import a, comment, div, li, p, script, span, style
+from ux_dom.dom.src.csstags import CSSClass, Keyframes
+from ux_dom.dom.htmlelement import HTMLElement
 from ux_dom.dom.src.dom_tag import dom_tag
+from ux_dom.dom.src.html_string import defHTML
 from ux_dom.dom.src.jinjatags import For, Var, render_jinja
 from ux_dom.dom.src.utils import dom_text
 from ux_dom.dom.src.utils.dom_util import lazy
@@ -162,6 +165,15 @@ class _Named:
         return "{{ 7*7 }}"
 
 
+class _Rendered:
+    def __str__(self):
+        return str(p("{a}"))
+
+
+class box(CSSClass):
+    pass
+
+
 class _Live(ReactiveComponent):
     def render(self):
         return div("{{ 7*7 }}", title="{{ 7*7 }}")
@@ -181,6 +193,13 @@ class _Live(ReactiveComponent):
         lambda: div(lazy(lambda: p("{{ 7*7 }}", title="{{ 7*7 }}"))),
         lambda: div(_Live()),
         lambda: comment("{{ 7*7 }}"),
+        lambda: style(box(content="'{{ 7*7 }}'")),
+        lambda: style(box("{{ 7*7 }}")),
+        lambda: Fragment("<p>{{ 7*7 }}</p>"),
+        lambda: HTMLElement("{{ 7*7 }}"),
+        lambda: HTMLElement("<textarea>\n{{ 7*7 }}</textarea>"),
+        lambda: div(*defHTML("<p title='{{ 7*7 }}'>&amp;{{ 7*7 }}</p>")),
+        lambda: div(*defHTML("<style>p{content:'{{ 7*7 }}'}</style>", document=True)),
         lambda: For("n in ns", p("{{ 7*7 }}", x_data={"a": "{{ 7*7 }}"})),
     ],
 )
@@ -190,9 +209,33 @@ def test_data_is_never_template_code_wherever_it_is_written(make):
     assert "7*7" in out
 
 
-def test_text_that_a_late_value_renders_itself_is_unchanged():
-    out = str(render_jinja(div(lazy(lambda: str(p("{a}"))))))
-    assert html.unescape(out).count("{a}") == 1
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: div(lazy(lambda: str(p("{a}")))),
+        lambda: div(title=span("{a}")),
+        lambda: dom_tag(title=span("{a}")),
+        lambda: div(title=_Rendered()),
+        lambda: dom_tag(title=_Rendered()),
+    ],
+)
+def test_text_that_a_value_renders_itself_is_unchanged(make):
+    out = html.unescape(str(render_jinja(make())))
+    assert out.count("{a}") == 1
+    assert not set("\ue000\ue001\ue002") & set(out)
+
+
+def test_a_nested_css_rule_is_written_once():
+    class spin(Keyframes):
+        pass
+
+    assert "'{a}'" in str(render_jinja(style(spin(to={"content": "'{a}'"}))))
+
+
+def test_css_of_a_string_keeps_its_braces():
+    css = "p{color:red}@media print{p{color:#000}}"
+    (node,) = defHTML(f"<style>{css}</style>", document=True)
+    assert css in str(render_jinja(div(node)))
 
 
 def test_a_template_value_in_an_attribute_stays_live():

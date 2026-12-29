@@ -126,11 +126,17 @@
     "public": false,
     "signature": "(change)"
    },
+   "_export_value": {
+    "doc": "``make(value)`` as data. A tag (``href=Var(\"link\")``) has exported its own text.",
+    "kind": "function",
+    "public": false,
+    "signature": "(value, make, raw_text=False)"
+   },
    "_for_export": {
     "doc": "",
     "kind": "function",
     "public": false,
-    "signature": "(text, live=False)"
+    "signature": "(text, live=False, raw_text=False)"
    },
    "_get_with_stack": {
     "doc": "Stack for the current Context; create a **new** list only when needed.",
