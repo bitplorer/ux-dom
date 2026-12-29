@@ -122,13 +122,13 @@ class TestCriticalFragment(unittest.TestCase):
         html = f.__render__(pretty=False)
         self.assertEqual(html.count('id="once"'), 1)
 
-    def test_bad_x_data_no_crash(self):
-        f = Fragment(
-            div(x_data='{"a":1}'),
-            div(x_data="NOT_JSON"),
-            x_data='{"b":2}',
-        )
-        self.assertIsInstance(str(f), str)
+    def test_bad_x_data_is_named(self):
+        with self.assertRaisesRegex(ValueError, "NOT_JSON"):
+            Fragment(
+                div(x_data='{"a":1}'),
+                div(x_data="NOT_JSON"),
+                x_data='{"b":2}',
+            )
 
 
 class TestLoadConcurrency(unittest.TestCase):

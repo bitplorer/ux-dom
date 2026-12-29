@@ -15,6 +15,7 @@
    "tests/01_core/test_public_dom_seam.py",
    "tests/01_core/test_streaming_and_attrs.py",
    "tests/01_core/test_ux_dom.py",
+   "tests/01_core/test_x_data_merge.py",
    "tests/03_routing_cli/test_build_vs_render_pipeline.py",
    "tests/04_production/test_intent_battery.py",
    "tests/05_chaos/test_chaos_integration.py",

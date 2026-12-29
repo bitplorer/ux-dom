@@ -657,18 +657,18 @@ class TestFragments(unittest.TestCase):
         # with DataSet class we can merge not only classes on children but also
         # x-data attributes, x-on events and x-transition and more.
         with self.DataSet() as data_set_test:
-            attr(className="attr1", x_data="{'attr1_data': 'attr1'}")
-            attr(className="attr2", x_data="{'attr2_data': 'attr2'}")
-            div("a", className="attr_a", x_data="{'a_data': 'a'}")
-            div("b", className="attr_b", x_data="{'b_data': 'b'}")
+            attr(className="attr1", x_data={"attr1_data": "attr1"})
+            attr(className="attr2", x_data={"attr2_data": "attr2"})
+            div("a", className="attr_a", x_data={"a_data": "a"})
+            div("b", className="attr_b", x_data={"b_data": "b"})
 
         self.assertEqual(
             data_set_test.__render__(),
             dedent("""\
-                <div class="attr_a attr1 attr2" x-data="{'a_data': 'a', 'attr1_data': 'attr1', 'attr2_data': 'attr2'}">
+                <div class="attr_a attr1 attr2" x-data='{"a_data": "a", "attr1_data": "attr1", "attr2_data": "attr2"}'>
                   a
                 </div>
-                <div class="attr_b attr1 attr2" x-data="{'b_data': 'b', 'attr1_data': 'attr1', 'attr2_data': 'attr2'}">
+                <div class="attr_b attr1 attr2" x-data='{"b_data": "b", "attr1_data": "attr1", "attr2_data": "attr2"}'>
                   b
                 </div>"""),
         )

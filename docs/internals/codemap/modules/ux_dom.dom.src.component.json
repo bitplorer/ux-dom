@@ -47,6 +47,7 @@
    "tests/01_core/test_render_phases.py",
    "tests/01_core/test_silent_failure_guards.py",
    "tests/01_core/test_streaming_and_attrs.py",
+   "tests/01_core/test_x_data_merge.py",
    "tests/02_document_plugins/test_public_api_and_plugins.py",
    "tests/03_routing_cli/test_build_vs_render_pipeline.py",
    "tests/04_production/test_intent_battery.py",
@@ -433,6 +434,12 @@
     "kind": "function",
     "public": false,
     "signature": "(arg: str)"
+   },
+   "merge_x_data": {
+    "doc": "Both ``x-data`` as one dict; ``second`` wins a key.",
+    "kind": "function",
+    "public": false,
+    "signature": "(owner, first, second)"
    }
   }
  }

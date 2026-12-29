@@ -66,6 +66,7 @@
    "tests/01_core/test_streaming_and_attrs.py",
    "tests/01_core/test_surface_coverage.py",
    "tests/01_core/test_tree_ownership.py",
+   "tests/01_core/test_x_data_merge.py",
    "tests/02_document_plugins/test_app_host_composition.py",
    "tests/02_document_plugins/test_auto_xelement_definitions.py",
    "tests/02_document_plugins/test_csp_fields_and_stamp_tags.py",

@@ -3,6 +3,7 @@
   "consumers": [
    "tests/01_core/test_alpine_dataset_merge.py",
    "tests/01_core/test_ux_dom.py",
+   "tests/01_core/test_x_data_merge.py",
    "tests/07_resilience/test_attr_escape_isolation.py",
    "tests/07_resilience/test_dom_method_shadowing.py"
   ],
@@ -22,7 +23,6 @@
    "function_level": {},
    "module_level": {
     "stdlib": [
-     "json",
      "textwrap"
     ]
    },
@@ -87,11 +87,6 @@
       "signature": "(self, key, value)"
      },
      "_merge_transition_attr": {
-      "doc": "",
-      "kind": "function",
-      "signature": "(self, key, value)"
-     },
-     "_merge_x_data_attr": {
       "doc": "",
       "kind": "function",
       "signature": "(self, key, value)"

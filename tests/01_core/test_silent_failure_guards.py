@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import unittest
-import warnings
 from dataclasses import dataclass
 
 from ux_dom import Component, Fragment, ReactiveComponent
@@ -13,26 +12,15 @@ from ux_dom.dom.src.html_string import defHTML
 
 class TestFragmentXDataFailClosed(unittest.TestCase):
     def test_valid_x_data_merge(self):
-        f = Fragment(div(**{"x-data": "{'a': 1}"}), **{"x-data": "{'b': 2}"})
+        f = Fragment(div(**{"x-data": '{"a": 1}'}), **{"x-data": '{"b": 2}'})
         html = f.__render__(pretty=False)
         self.assertIn("a", html)
         self.assertIn("b", html)
 
-    def test_invalid_fragment_x_data_does_not_crash(self):
-        with warnings.catch_warnings(record=True):
-            warnings.simplefilter("always")
-            f = Fragment(div(**{"x-data": "{'a': 1}"}), **{"x-data": "NOT_JSON"})
-            html = f.__render__(pretty=False)
-        self.assertIn("x-data", html)
-        # child value kept
-        self.assertIn("a", html)
-
-    def test_invalid_child_x_data_does_not_crash(self):
-        with warnings.catch_warnings(record=True):
-            warnings.simplefilter("always")
-            f = Fragment(div(**{"x-data": "NOPE"}), **{"x-data": "{'b': 2}"})
-            html = f.__render__(pretty=False)
-        self.assertTrue(isinstance(html, str))
+    def test_x_data_that_cannot_be_merged_is_not_dropped(self):
+        for child, group in (('{"a": 1}', "NOT_JSON"), ("NOPE", '{"b": 2}')):
+            with self.assertRaises(ValueError):
+                Fragment(div(**{"x-data": child}), **{"x-data": group})
 
 
 class TestDefHTMLSanitizes(unittest.TestCase):
