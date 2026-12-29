@@ -83,6 +83,27 @@ def test_a_child_with_several_tags_hands_it_on(group, child):
     assert html == '<div class="own g">x</div><span class="g">y</span>'
 
 
+class _Rendered:
+    """Not a tag, but gives one: what a ux-compose component is."""
+
+    def __iter__(self):
+        return iter([div("x", className="own")])
+
+
+@groups
+@pytest.mark.parametrize(
+    "child",
+    [
+        lambda: _Rendered(),
+        lambda: (div("x", className="own") for _ in "1"),
+        lambda: [[div("x", className="own")]],
+    ],
+    ids=["object", "generator", "list_in_list"],
+)
+def test_a_child_that_gives_tags_when_read_hands_it_on(group, child):
+    assert _html(group("class", "g", child())) == '<div class="own g">x</div>'
+
+
 @groups
 def test_an_id_goes_to_one_tag_only(group):
     html = _html(group("id", "one", Fragment(div("x"), span("y")), div("z")))

@@ -428,6 +428,12 @@
     "public": false,
     "signature": "(value)"
    },
+   "_flat": {
+    "doc": "``args`` with every iterable that ``add()`` would read opened, once.",
+    "kind": "function",
+    "public": false,
+    "signature": "(args)"
+   },
    "_markdown_converter": {
     "doc": "Resolve ``markdown=`` (when ``render`` does not take it) to a converter.",
     "kind": "function",
