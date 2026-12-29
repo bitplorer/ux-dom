@@ -235,7 +235,6 @@ class TestBehaviourIntegration(unittest.TestCase):
         page = Document(ensure_csrf_token=False)(Card(title="Doc", n=9))
         self.assertIn("Doc", page.__render__())
         r = Ctr(n=0)
-        r["data-x"] = "1"
         self.assertIn("ctr", r.__render__(pretty=False))
         f = Fragment(div("a"), span("b"))
         html = f.__render__(pretty=False)

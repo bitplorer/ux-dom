@@ -21,7 +21,7 @@ from dataclasses import dataclass, field, fields
 from functools import lru_cache
 from pathlib import Path
 from textwrap import dedent
-from typing import Iterable, List, Union
+from typing import Iterable, Iterator, List, Union
 
 from marko import convert as markdown
 
@@ -637,7 +637,7 @@ class MergeClassAttribute(Fragment):
     __setitem__ = _set_attribute
 
 
-@dataclass(eq=False)
+@dataclass(eq=False, init=False)
 class ReactiveComponent(Component):
     """Component that calls ``render()`` at every paint, with its fields as they are then.
 
@@ -669,26 +669,47 @@ class ReactiveComponent(Component):
     def _start(self, args, kwargs):
         self._entry = self
         self._ux_dom_call = args, kwargs
+        self._arguments()
 
-    def _build(self) -> None:
+    def _arguments(self):
+        """What ``render()`` gets now: the fields, or without fields what the component got."""
         args, kwargs = self._ux_dom_call
         if state := self.to_dict():
             args, kwargs = (), {**kwargs, **state}
-        child = self._content(args, dict(kwargs))
+        for name, value in (*enumerate(args), *kwargs.items()):
+            if isinstance(value, Iterator):
+                raise TypeError(
+                    f"{type(self).__name__}: {name} is a {type(value).__name__}, which can be read "
+                    "once, but render() runs at every paint. Make it a tuple or a list"
+                )
+        return args, dict(kwargs)
+
+    def _build(self) -> None:
+        child = self._content(*self._arguments())
         dom_tag._clear(self)
         self._entry = self
         self._attach(child)
 
-    def _refuse(self, *args):
-        """No ``add()``, attribute or ``with`` block: the next paint would be without it."""
+    # The next paint would be without what somebody adds or sets here.
+    def _add(self, *args):
         if args:
             raise TypeError(
-                f"{type(self).__name__} is painted from its fields each time, so it takes no "
-                "children or attributes from outside. Make them a field, or put it into a "
-                "Fragment with these attributes"
+                f"{type(self).__name__} calls render() at every paint, so it takes no children from "
+                "outside. Make them a field that render() puts into its tags"
             )
 
-    _add = _set_attribute = __setitem__ = _delete_attribute = __delitem__ = _refuse
+    def _set_attribute(self, key, value):
+        raise TypeError(
+            f"{type(self).__name__} calls render() at every paint, so {key!r} cannot be set or deleted "
+            f"on it. Write {type(self).__name__} into a Fragment with this attribute, or make it a field"
+        )
+
+    __setitem__ = _set_attribute
+
+    def _delete_attribute(self, key):
+        self._set_attribute(key, None)
+
+    __delitem__ = _delete_attribute
 
     def _find(self, tag=None, **kwargs):
         with multi_tree_lock(self):

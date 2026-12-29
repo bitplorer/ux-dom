@@ -360,8 +360,6 @@ class TestStates(unittest.TestCase):
             with div():
                 state_elem = self.StateElement(1)
         state_elem.a += 1
-        state_elem += "Hello Mom"
-        state_elem += MarkdownElement("*Hello World*")
         result = """\
 <!DOCTYPE html>
 <html>
@@ -371,53 +369,13 @@ class TestStates(unittest.TestCase):
   </head>
   <body>
     <div>
-      <p a="2">Hello Mom<p><em>Hello World</em></p>
-</p>
+      <p a="2">
+      </p>
     </div>
   </body>
 </html>"""
         self.assertEqual(doc.__render__(), result)
 
-    def test_states_mutation_with_parent_child(self):
-        with div("state parent") as parent:
-            with self.StateElement(a=2) as state_elem:
-                child = div("state child")
-
-        self.assertEqual(state_elem.parent, parent)
-        self.assertIn(state_elem, parent)
-        self.assertEqual(child.parent, state_elem)
-        self.assertIn(child, state_elem)
-        self.assertNotIn(div("state child"), state_elem)
-        self.assertEqual(
-            parent.__render__(),
-            """\
-<div>state parent<p a="2"><div>state child</div></p></div>""",
-        )
-
-        self.assertEqual(
-            state_elem.__render__(),
-            """\
-<p a="2"><div>state child</div></p>""",
-        )
-
-        state_elem.a += 1
-        self.assertEqual(state_elem.parent, parent)
-        self.assertIn(state_elem, parent)
-        self.assertEqual(child.parent, state_elem)
-        self.assertIn(child, state_elem)
-        self.assertNotIn(div("state child"), state_elem)
-
-        self.assertEqual(
-            parent.__render__(),
-            """\
-<div>state parent<p a="3"><div>state child</div></p></div>""",
-        )
-
-        self.assertEqual(
-            state_elem.__render__(),
-            """\
-<p a="3"><div>state child</div></p>""",
-        )
 
 
 class TestAndOperatorWithTags(unittest.TestCase):

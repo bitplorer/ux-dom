@@ -49,7 +49,7 @@ class TestGetattributeRegressions(unittest.TestCase):
                 return div(f"n={n}", id="rr")
 
         x = R(n=1)
-        x["data-x"] = "1"
+        self.assertIn("rr", copy.deepcopy(x).__render__(pretty=False))
         self.assertIn("rr", x.__render__(pretty=False))
 
     def test_document_and_fragment(self):

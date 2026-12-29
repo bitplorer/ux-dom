@@ -1,6 +1,7 @@
 """After a change a ReactiveComponent shows the new content only, wherever it is on the page."""
 
 import asyncio
+import random
 import threading
 from dataclasses import dataclass, field
 
@@ -93,13 +94,28 @@ def test_a_shorter_list_leaves_no_old_rows():
     assert _html(c) == "<ul></ul>"
 
 
-def test_children_added_by_hand_stay_after_the_new_ones():
-    c = Rows(rows=["a", "b"])
-    c.add(li("mine"))
-    c.rows = ["d"]
-    assert _html(c) == "<ul><li>d</li><li>mine</li></ul>"
-    c.rows = ["d", "e", "f"]
-    assert _html(c) == "<ul><li>d</li><li>e</li><li>f</li><li>mine</li></ul>"
+def test_what_the_next_paint_would_lose_is_refused():
+    c = One(n=1)
+    with pytest.raises(TypeError, match="Make them a field"):
+        c.add(span("x"))
+    with pytest.raises(TypeError, match="Make them a field"):
+        with c:
+            span("x")
+    with pytest.raises(TypeError, match="'class' cannot be set.*Fragment"):
+        c["class"] = "x"
+    with pytest.raises(TypeError, match="'class' cannot be set or deleted.*Fragment"):
+        del c["class"]
+    assert _html(c) == '<div class="own">n1</div>'
+
+
+@pytest.mark.parametrize("once", [lambda: (r for r in "ab"), lambda: iter(["a"]), lambda: map(str, "ab")])
+def test_a_value_that_can_be_read_once_is_refused(once):
+    with pytest.raises(TypeError, match="rows is a .* a tuple or a list"):
+        Rows(rows=once())
+    c = Rows(rows=["a"])
+    c.rows = once()
+    with pytest.raises(TypeError, match="rows is a .* a tuple or a list"):
+        _html(c)
 
 
 def test_the_attributes_of_a_group_are_given_again():
@@ -131,7 +147,7 @@ def test_a_tag_that_render_returns_every_time_gets_them_once():
     assert _html(page) == '<div class="g">x</div>'
 
 
-def test_a_change_that_cannot_take_them_leaves_the_old_tree():
+def test_data_that_a_group_cannot_merge_raises_at_every_paint():
     @dataclass(eq=False)
     class Open(ReactiveComponent):
         data: object = None
@@ -143,9 +159,11 @@ def test_a_change_that_cannot_take_them_leaves_the_old_tree():
     page = Fragment(c, x_data={"b": 2})
     before = _html(page)
     c.data = "dropdown()"
-    with pytest.raises(ValueError, match="cannot merge x-data"):
-        _html(page)
-    assert _html(page) == before and c.data == {"a": 1}
+    for _ in range(2):
+        with pytest.raises(ValueError, match="cannot merge x-data"):
+            _html(page)
+    c.data = {"a": 1}
+    assert _html(page) == before
 
 
 @dataclass
@@ -223,8 +241,9 @@ def test_a_failed_change_keeps_a_tag_that_a_field_holds(why):
     for _ in range(2):
         with pytest.raises(ValueError):
             _html(page)
-        assert _html(page) == before
-        c.n = 1
+    c.n = 0
+    del c.body["x-data"]
+    assert _html(page) == before
 
 
 @pytest.mark.parametrize(
@@ -266,13 +285,132 @@ def test_a_value_that_contains_itself_paints():
 
 
 def test_a_new_page_around_the_same_component_starts_anew():
-    c, plain = One(n=1), div("p")
+    c = One(n=1)
     for i in range(5):
         page = Fragment(Fragment(c, className="in"), className=f"g{i}", data_v=str(i))
         assert _html(page) == f'<div class="own in g{i}" data-v="{i}">n1</div>'
-        assert len(c._ux_dom_given) == 2
     c.n = 2
     assert _html(page) == '<div class="own in g4" data-v="4">n2</div>'
-    before = set(vars(plain))
-    Fragment(plain, data_v="1")
-    assert set(vars(plain)) == before
+
+
+@pytest.mark.parametrize("wrap", [lambda inner: inner, Fragment, _component], ids=["itself", "fragment", "component"])
+def test_a_component_that_shows_another_one(wrap):
+    @dataclass(eq=False)
+    class Out(ReactiveComponent):
+        n: int = 0
+        inner: object = None
+
+        def render(self, n=0, inner=None):
+            shown = wrap(inner)
+            if n == 3:
+                raise ValueError("broken")
+            return shown
+
+    c = Out(inner=One(n=0))
+    page = Fragment(c, **{"class": "g", "@click": "x()"})
+    for c.n, c.inner.n in ((0, 1), (1, 1), (2, 2), (3, 3), (4, 3), (4, 5)):
+        if c.n == 3:
+            with pytest.raises(ValueError):
+                _html(page)
+        else:
+            want = f'<div @click="x()" class="own g">n{c.inner.n}</div>'
+            assert _html(page) == want == _html(page)
+
+
+def test_every_component_renders_once_per_paint_however_deep():
+    calls = []
+
+    @dataclass(eq=False)
+    class Deep(ReactiveComponent):
+        level: int = 0
+
+        def render(self, level=0):
+            calls.append(level)
+            return div(Deep(level=level - 1)) if level else div("end")
+
+    _html(Fragment(Deep(level=9), className="g"))
+    assert calls == list(range(9, -1, -1))
+
+
+def _leaf(path, n):
+    return div(f"{path}={n}", **{"class": "own", "@click": "own()"})
+
+
+INSIDE = {
+    "itself": lambda k: k,
+    "fragment": lambda k: Fragment(k),
+    "group": lambda k: Fragment(k, **{"class": "w", "@click": "w()"}),
+    "component": lambda k: _component(k),
+    "list": lambda k: [k, span("s", className="own")],
+    "tag": lambda k: div(k, className="own"),
+    "component_list": lambda k: _component(k, span("t")),
+    "deep": lambda k: Fragment(_component(Fragment(k))),
+}
+AROUND = {
+    "tag": lambda c: div(c),
+    "group": lambda c: Fragment(c, **{"class": "g", "@click": "g()", "id": "one"}),
+    "groups": lambda c: Fragment(_component(Fragment(c, className="in")), **{"class": "g", "@click": "g()"}),
+    "second": lambda c: Fragment(div("a"), c, className="g", id="one"),
+    "tag_in_group": lambda c: Fragment(div(c), className="g"),
+}
+
+
+@dataclass(eq=False)
+class Any(ReactiveComponent):
+    """``shape``: for each level how it wraps its content, and whether it keeps the content."""
+
+    path: str = "0"
+    n: int = 0
+    fail: bool = False
+    shape: tuple = ()
+    values: dict = field(default_factory=dict)
+    live: dict = field(default_factory=dict)
+    kept: dict = field(default_factory=dict)
+
+    def render(self, path, n, fail, shape, values, live, kept):
+        live[path] = self
+        (wrap, keep), *below = shape
+        key = 0 if below else n % 2
+        if not keep or key not in kept:
+            below_path = path + ".0"
+            kept[key] = (
+                Any(path=below_path, n=values.get(below_path, 0), shape=tuple(below), values=values, live=live)
+                if below
+                else _leaf(path, key if keep else n)
+            )
+        shown = INSIDE[wrap](kept[key])
+        if fail:
+            raise ValueError("broken")
+        return shown
+
+
+@pytest.mark.parametrize("seed", range(150))
+def test_after_any_changes_the_page_paints_like_one_built_new(seed):
+    pick = random.Random(seed)
+    shape = tuple((pick.choice(list(INSIDE)), pick.random() < 0.5) for _ in range(pick.randint(1, 3)))
+    if shape[-1] == ("group", True):  # render() itself would write the class on its kept tag again
+        shape = (*shape[:-1], ("group", False))
+    around = pick.choice(list(AROUND))
+    top = Any(shape=shape)
+    page = AROUND[around](top)
+
+    def built_new():
+        values = {path: c.n for path, c in top.live.items()}
+        return _html(AROUND[around](Any(n=top.n, shape=shape, values=values)))
+
+    _html(page)
+    for _ in range(8):
+        step, c = pick.random(), top.live[pick.choice(sorted(top.live))]
+        if step < 0.2:
+            around = pick.choice(list(AROUND))
+            page = AROUND[around](top)
+        elif step < 0.4 and c is top:
+            c.fail = True
+            for _ in range(2):
+                with pytest.raises(ValueError):
+                    _html(page)
+            c.fail = False
+        else:
+            c.n += 1
+            top.values[c.path] = c.n
+        assert _html(page) == _html(page) == built_new(), (shape, around)

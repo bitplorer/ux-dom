@@ -41,8 +41,7 @@ class TestReactiveNaturalAPI(unittest.TestCase):
 
     def test_constructor_kwargs_in_states(self):
         c = Counter(count=1)
-        st = c._get_states()
-        self.assertEqual(st.get("count"), 1)
+        self.assertEqual(c.to_dict(), {"count": 1})
 
 
 class TestReactiveLegacyPostInit(unittest.TestCase):
