@@ -29,6 +29,7 @@ from collections.abc import Iterable
 import types
 import typing as T
 from dataclasses import dataclass, field
+from functools import lru_cache
 from html.entities import html5
 
 from ux_dom.dom.src import ext, htmltags, jinjatags, svgtags
@@ -56,20 +57,15 @@ from ux_dom.dom.src.utils.dom_util import (
 __all__ = ["StringToHTML", "defHTML"]
 
 
-# Cache dynamic tag classes so defHTML does not pollute ``__main__`` or
-# re-create a new type for the same custom tag name on every parse.
-_dynamic_element_registry: dict[str, T.Type[ext.Tags]] = {}
-
-
+# Bounded: with ``allow_custom_elements=["x-*"]`` the input chooses the names.
+@lru_cache(maxsize=256)
 def create_dynamic_element(tag_name: str) -> T.Type[ext.Tags]:
     """Build (or reuse) a Tags subclass for unknown HTML/custom tag names.
 
     Previously this set attributes on ``sys.modules['__main__']`` and required
     ``__main__.__file__``, which polluted interactive sessions and crashed under
-    some embedders. Classes are cached on a private registry instead.
+    some embedders. The classes of the last names are cached instead.
     """
-    if tag_name in _dynamic_element_registry:
-        return _dynamic_element_registry[tag_name]
     checked_tag_name(tag_name)
 
     cls_name = "".join(map(lambda x: x.capitalize(), tag_name.split("-"))) or "Dynamic"
@@ -83,9 +79,7 @@ def create_dynamic_element(tag_name: str) -> T.Type[ext.Tags]:
     _Element.__qualname__ = cls_name
     _Element.__name__ = cls_name
     _Element.__module__ = "ux_dom.dom.src.html_string"
-    element: T.Type[ext.Tags] = _Element
-    _dynamic_element_registry[tag_name] = element
-    return element
+    return _Element
 
 
 # Tags dropped with their children. Unknown tags are unwrapped instead, so
@@ -750,7 +744,8 @@ class StringToHTML(object):
             # ``already_escaped`` text must not go through ``escape()`` again.
             # Character references are in that bucket. Raw data is escaped
             # first, so ``<`` cannot reopen a tag.
-            dom_text(text, escape=False if already_escaped else True)
+            # Either way it is data, never template code (``escaped``).
+            dom_text(text, escape=not already_escaped).escaped = True
         return tag
 
     def _unwrap(self, token, tag):
@@ -838,7 +833,7 @@ class StringToHTML(object):
                     with node or ext.PlaceholderTag() as node:  # type: ignore[assignment]
                         # Braced text is text. Jinja stays the tag DSL or
                         # raw(), not a hole in this parser.
-                        dom_text(escape(data), escape=False)
+                        dom_text(escape(data), escape=False).escaped = True
                     frame[0] = node
                 continue
 
@@ -902,7 +897,7 @@ class StringToHTML(object):
                 # Raw text, checked by ``_style_text``: verbatim, never escaped.
                 if css:
                     with child:
-                        dom_text(css, escape=False)
+                        dom_text(css, escape=False).escaped = True
                 if node is not None:
                     node._add(child)
                 continue

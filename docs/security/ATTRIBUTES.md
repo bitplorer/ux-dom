@@ -236,7 +236,9 @@ tuple or generator they are given (a `Markup` stays verbatim).
 `bytes` (a child or `to_fragment(bytes)`) are strict UTF-8 first, then the
 `str` path; `bytearray` / `memoryview` children and `to_fragment` of any
 other object without `__render__` raise `TypeError` (no `str(obj)`
-fallback). `tag[i] = value` follows the same rules as `add()` (a list or
+fallback). A `dict` child raises `TypeError` too, also inside a list: attributes
+are keywords (`div(**attrs)`) or items (`tag["id"] = "x"`), so data that reaches
+a child position never sets one. `tag[i] = value` follows the same rules as `add()` (a list or
 tuple adds each element; a `dom_string` is escaped; `None` / `bool` / `dict`
 raise `TypeError`). The `open_tag` / `close_tag` controls replace the tag
 verbatim, so they accept only `Markup`; a plain string raises `TypeError`. A

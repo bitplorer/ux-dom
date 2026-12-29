@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 
 from ux_dom import Component, Document, Fragment, __version__
-from ux_dom.dom import div, span, button, template
+from ux_dom.dom import button, div, link, script, span, template
 from ux_dom.dom.src.ext import Tags
 from ux_dom.dom.uniqueid import uniqueid
 from ux_dom.utils.parameters import Parameters
@@ -155,19 +155,21 @@ class TestParametersRequired(unittest.TestCase):
         self.assertEqual(p["y"], 1)
 
 
-class TestHeadBodyInference(unittest.TestCase):
-    def test_js_in_head_is_script(self):
+class TestHeadBodyTakeTags(unittest.TestCase):
+    def test_a_value_that_is_no_tag_raises(self):
         doc = Document(ensure_csrf_token=False)
-        html = str(doc(div("x"), head=[{"src": "/js/app.js"}]))
-        self.assertIn("<script", html)
-        self.assertIn("/js/app.js", html)
-        self.assertNotIn('<link src="/js/app.js"', html)
+        for where in ("head", "body"):
+            for value in ("text", "/a.js", {"src": "/a.js"}, b"x", 1):
+                for given in (value, [value]):
+                    with self.subTest(where=where, value=value):
+                        with self.assertRaisesRegex(TypeError, "take tags"):
+                            doc(div("x"), **{where: given})
 
-    def test_css_string_in_head_is_link(self):
+    def test_tags_and_empty_conditions_are_taken(self):
         doc = Document(ensure_csrf_token=False)
-        html = str(doc(div("x"), head=["/css/app.css"]))
-        self.assertIn("stylesheet", html)
-        self.assertIn("app.css", html)
+        html = str(doc(div("x"), head=[None, link(href="/a.css")], body=[False, script(src="/a.js")]))
+        self.assertIn("/a.css", html)
+        self.assertIn("/a.js", html)
 
 
 class TestChaosConcurrentTrees(unittest.TestCase):

@@ -6,6 +6,7 @@
    "docs/reference/API_SURFACE.md",
    "docs/reference/COMPONENTS.md",
    "tests/01_core/test_extract_by_id.py",
+   "tests/07_resilience/test_bounded_input.py",
    "tests/07_resilience/test_jinja_and_string_nonce.py"
   ],
   "doc": "Pure HTML prepare/serialize — no FastAPI/Starlette imports.",

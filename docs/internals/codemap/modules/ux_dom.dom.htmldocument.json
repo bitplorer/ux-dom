@@ -116,11 +116,6 @@
       "kind": "function",
       "signature": "(self, *args, **kwargs)"
      },
-     "_asset_tag": {
-      "doc": "Tag for a ``head=`` / ``body=`` asset (str path or attr dict).",
-      "kind": "function",
-      "signature": "(self, item, default)"
-     },
      "_collect_xelement_definitions": {
       "doc": "Auto-collect custom-element definitions from the live tree.",
       "kind": "function",
@@ -168,6 +163,12 @@
      }
     },
     "public": true
+   },
+   "_checked_tags": {
+    "doc": "The tags of call-time ``head=`` / ``body=``. Text is refused: a page would",
+    "kind": "function",
+    "public": false,
+    "signature": "(items)"
    }
   }
  }

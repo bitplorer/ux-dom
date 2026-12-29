@@ -72,7 +72,13 @@ Two layers:
 
 1. **Jinja tag DSL** — `from ux_dom.dom.src.jinjatags import For, If, Block, Var, …`  
    Build trees that render to Jinja source; call `node(**context)` / `render_jinja` to expand.
+   Only the Jinja tags, `raw()` and `Markup` controls are template code. Text, attribute names and
+   values, `lazy()` results and `ReactiveComponent` content are data, so their braces show as text.
+   String HTML in a tree is data too. The text of `sanitize_html()` is not safe as a template: do not
+   pass it to `render_jinja`, alone or in `raw()`.
+   A class with its own `_render` that writes text itself is not covered: put the text in a child.
 2. **`JinjaElement`** — Component that delegates to `render_jinja` when called with options.
+   A string it gets is data: write the template with the tags or `raw()`.
 
 ```python
 from ux_dom.dom import li
@@ -88,7 +94,8 @@ Safety model:
   (`names=[...]`) are text: `<img onerror>` comes out as `&lt;img …`.
 - Only the tag DSL (`For`, `If`, `Var`, …) produces template code. `{` / `}` in
   ordinary text children and string attribute values are user data; they are
-  emitted as `&#123;` / `&#125;` and never evaluated. Use `raw()` for a
+  emitted as `&#123;` / `&#125;` (in CSS rules and `<style>` of string HTML as
+  `{` / `}`) and never evaluated. Use `raw()` for a
   hand-written Jinja fragment inside a tree.
 
 **See:** `tests/01_core/test_ux_dom.py::TestJinja`,
