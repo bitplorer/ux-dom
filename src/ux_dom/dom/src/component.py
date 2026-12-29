@@ -418,6 +418,16 @@ def _string_child(arg: str):
     return defHTML(arg)
 
 
+def _flat(args):
+    """``args`` with every iterable that ``add()`` would read opened, once."""
+    for arg in args:
+        single = (str, bytes, bytearray, memoryview, dict, dom_tag, type)
+        if isinstance(arg, single) or not hasattr(arg, "__iter__"):
+            yield arg
+        else:
+            yield from _flat(arg)
+
+
 def merge_x_data(owner, first, second):
     """Both ``x-data`` as one dict; ``second`` wins a key.
 
@@ -546,20 +556,14 @@ class Fragment(Component):
     def _add(self, *args):
         # First *tag* child may receive id=; further siblings get shared attrs only.
         apply_unique = not getattr(self, "_ux_dom_frag_unique_applied", False)
-        for arg in args:
-            if isinstance(arg, (extension.Tags, dom_tag)):
-                self._add_attrs_to_child(arg, apply_unique=apply_unique)
+        children = list(_flat(args))
+        for child in children:
+            if isinstance(child, (extension.Tags, dom_tag)):
+                self._add_attrs_to_child(child, apply_unique=apply_unique)
                 if apply_unique:
                     object.__setattr__(self, "_ux_dom_frag_unique_applied", True)
                     apply_unique = False
-            elif isinstance(arg, (list, tuple)):
-                for item in arg:
-                    if isinstance(item, (extension.Tags, dom_tag)):
-                        self._add_attrs_to_child(item, apply_unique=apply_unique)
-                        if apply_unique:
-                            object.__setattr__(self, "_ux_dom_frag_unique_applied", True)
-                            apply_unique = False
-        super()._add(*args)
+        super()._add(*children)
 
     def render(self, *args, **kwargs):
         self._add(kwargs)
