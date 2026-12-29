@@ -138,7 +138,7 @@
     "public": true
    },
    "_attr_kept": {
-    "doc": "",
+    "doc": "True if the sanitizer keeps ``key``, which ``_build`` writes as it is.",
     "kind": "function",
     "public": false,
     "signature": "(tag: str, key: str, value) -> bool"
@@ -178,12 +178,6 @@
     "kind": "function",
     "public": false,
     "signature": "(attrs: dict) -> dict | None"
-   },
-   "_norm_attr_name": {
-    "doc": "Match renderer: leading ``_`` is stripped (``_onclick`` → ``onclick``).",
-    "kind": "function",
-    "public": false,
-    "signature": "(key: str) -> str"
    },
    "_reference_text": {
     "doc": "Re-emit a character reference as already-escaped text.",

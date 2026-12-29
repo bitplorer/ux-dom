@@ -603,7 +603,8 @@ class Fragment(Component):
         super()._add(*children)
 
     def render(self, *args, **kwargs):
-        self._add(kwargs)
+        for name, value in kwargs.items():
+            self[name] = value
         [
             self._add(_string_child(arg)) if isinstance(arg, str) else self._add(arg)
             for arg in args

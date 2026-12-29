@@ -194,6 +194,67 @@ class TestLayouts(unittest.TestCase):
     def tearDown(self):
         self._tmp.cleanup()
 
+    def test_routes(self):
+        files = {
+            "pyproject.toml": """
+                [tool.codemap]
+                packages = ["alpha"]
+                """,
+            "alpha/__init__.py": "",
+            "alpha/web.py": """
+                def mount(app, router, path, room_route, client, hub):
+                    @router.get("/health")
+                    async def health(): ...
+
+                    @router.websocket(f"{path}/ws")
+                    async def ws(socket): ...
+
+                    @router.get(path)
+                    def unknown_verb_path(): ...
+
+                    app.add_api_route(path, health, methods=["GET", "HEAD"])
+                    app.add_route("/late", health, methods=path)
+                    add_route(app, registry, route, health)
+                    room_route("/rooms/{room}", health)
+                    add_socket(app, "/rtc/ws", ws)
+                    routes = [Route(f"{path}/action", ws, methods=("POST",))]
+                    routes.append(WebSocketRoute(f"{path}{route}", ws))
+                    app.mount(path, health)
+                    app.add_api_route(path="/keyword", endpoint=health, methods=["PUT"])
+                    add_route(app.router, path, health)
+                    client.get("/not-a-route")
+                    client.websocket_connect("/not-a-route")
+
+                    @cache.get("not-a-route")
+                    def cached(): ...
+
+                    hub.mount(app, router)
+                """,
+            "alpha/none.py": "",
+        }
+        repo = make_repo(self.tmp, files)
+        self.assertEqual(run(repo).returncode, 0)
+        self.assertEqual(
+            index(repo)["entry_points"]["routes"],
+            {
+                "alpha.web": [
+                    "GET /health",
+                    "GET {path}",
+                    "GET|HEAD {path}",
+                    "MOUNT {path}",
+                    "POST {path}/action",
+                    "PUT /keyword",
+                    "ROUTE /late",
+                    "ROUTE /rooms/{room}",
+                    "ROUTE {path}",
+                    "ROUTE {route}",
+                    "WEBSOCKET /rtc/ws",
+                    "WEBSOCKET {path}/ws",
+                    "WEBSOCKET {path}{route}",
+                ]
+            },
+        )
+
     def test_src_layout(self):
         repo = make_repo(self.tmp, SRC_LAYOUT)
         proc = run(repo)
@@ -625,7 +686,6 @@ class TestCheckFailures(unittest.TestCase):
             ],
         )
         self.assertEqual(coupling["port_candidates"], ["yaml:Node"])
-        self.assertEqual(coupling["distinct_names"], 4)
 
 
 if __name__ == "__main__":

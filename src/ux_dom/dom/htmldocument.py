@@ -37,14 +37,16 @@ __all__ = ["HtmlDocument"]
 
 class Head(component.Component):
     def render(self, *args, **kwargs):
-        self._add(kwargs)
+        for name, value in kwargs.items():
+            self[name] = value
         self._add(*args)
         return self
 
 
 class Body(component.Component):
     def render(self, *args, **kwargs):
-        self._add(kwargs)
+        for name, value in kwargs.items():
+            self[name] = value
         self._add(*args)
         return self
 

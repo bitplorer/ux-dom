@@ -4,9 +4,7 @@
  },
  "coupling": {
   "Jinja2": {
-   "distinct_names": 2,
    "hard_coupling": [],
-   "import_sites": 2,
    "importing_modules": [
     "ux_dom.dom.src.ext",
     "ux_dom.dom.src.jinjatags"
@@ -14,7 +12,6 @@
    "port_candidates": []
   },
   "MarkupSafe": {
-   "distinct_names": 1,
    "hard_coupling": [],
    "import_sites": 2,
    "importing_modules": [
@@ -24,9 +21,7 @@
    "port_candidates": []
   },
   "fastapi": {
-   "distinct_names": 1,
    "hard_coupling": [],
-   "import_sites": 1,
    "importing_modules": [
     "ux_dom.plugins.safe_static"
    ],
@@ -35,21 +30,17 @@
    ]
   },
   "marko": {
-   "distinct_names": 1,
    "hard_coupling": [],
-   "import_sites": 1,
    "importing_modules": [
     "ux_dom.dom.src.component"
    ],
    "port_candidates": []
   },
   "starlette": {
-   "distinct_names": 4,
    "hard_coupling": [
     "subclass ux_dom.response.starlette.HTMLResponse(starlette.responses:HTMLResponse)",
     "subclass ux_dom.response.starlette.StreamingResponse(starlette.responses:StreamingResponse)"
    ],
-   "import_sites": 4,
    "importing_modules": [
     "ux_dom.plugins.safe_static",
     "ux_dom.response.starlette"
@@ -59,18 +50,14 @@
    ]
   },
   "typer": {
-   "distinct_names": 3,
    "hard_coupling": [],
-   "import_sites": 1,
    "importing_modules": [
     "ux_dom.cli.cli"
    ],
    "port_candidates": []
   },
   "ux-channel": {
-   "distinct_names": 1,
    "hard_coupling": [],
-   "import_sites": 2,
    "importing_modules": [
     "ux_dom.cli.doctor",
     "ux_dom.ui.channel_bridge"
@@ -78,7 +65,6 @@
    "port_candidates": []
   },
   "ux-valio": {
-   "distinct_names": 7,
    "hard_coupling": [
     "subclass ux_dom.elements.booleans.BooleanInputValidator(ux_valio:Validator)",
     "subclass ux_dom.elements.booleans.BooleanLabelValidator(ux_valio:Validator)",
@@ -89,7 +75,6 @@
     "subclass ux_dom.elements.integers.IntegerNumberInputValidator(ux_valio:Validator)",
     "subclass ux_dom.elements.integers.IntegerRangeInputValidator(ux_valio:Validator)"
    ],
-   "import_sites": 7,
    "importing_modules": [
     "ux_dom.elements.booleans",
     "ux_dom.elements.buttons",
@@ -425,6 +410,11 @@
   "main_modules": [
    "ux_dom.__main__"
   ],
+  "routes": {
+   "ux_dom.plugins.safe_static": [
+    "GET|HEAD {f.url}"
+   ]
+  },
   "scripts": {
    "uxdom": "ux_dom.cli:app"
   }
@@ -990,8 +980,8 @@
  },
  "generator": {
   "name": "codemap",
-  "sha256": "20e8940177082c0ab61c40f9d207efe2e23805714b7dc4a27daa906dd97337d0",
-  "version": "2.0.0"
+  "sha256": "061c837cd831f6255f4887119af8a6258e3bfafcbd579e4bcde292a99644d5aa",
+  "version": "2.1.0"
  },
  "layer_exceptions": [],
  "layer_graph": {

@@ -501,13 +501,6 @@ _SVG_TAG_NAMES = {
     )
 }
 
-def _norm_attr_name(key: str) -> str:
-    """Match renderer: leading ``_`` is stripped (``_onclick`` → ``onclick``)."""
-    k = str(key)
-    while k.startswith("_"):
-        k = k[1:]
-    return k.lower()
-
 
 def _style_is_dangerous(value: str) -> bool:
     low = value.lower().replace("\\", "").replace("\0", "")
@@ -632,17 +625,11 @@ _SAFE_ATTR_NAME = re.compile(r"[a-z][a-z0-9_.:-]*")
 
 
 def _attr_kept(tag: str, key: str, value) -> bool:
-    kl = _norm_attr_name(key)
-    if not kl or kl == "srcdoc" or not _SAFE_ATTR_NAME.fullmatch(kl):
+    """True if the sanitizer keeps ``key``, which ``_build`` writes as it is."""
+    kl = key.lower()
+    if kl == "srcdoc" or not _SAFE_ATTR_NAME.fullmatch(kl):
         return False
     if kl.startswith("on") or kl.startswith("hx-") or kl.startswith("data-hx-"):
-        return False
-    if (
-        kl.startswith("x-")
-        or kl.startswith("x_")
-        or kl.startswith("@")
-        or kl.startswith(":")
-    ):
         return False
     allowed = (
         kl in _GLOBAL_ATTRS
@@ -680,7 +667,7 @@ _META_HTTP_EQUIV = frozenset({"content-type", "content-language", "x-ua-compatib
 def _meta_attrs(attrs: dict) -> dict | None:
     for key, value in dict(attrs or {}).items():
         if (
-            _norm_attr_name(key) == "http-equiv"
+            key.lower() == "http-equiv"
             and str(value).strip().lower() not in _META_HTTP_EQUIV
         ):
             return None
@@ -691,7 +678,7 @@ def _link_attrs(attrs: dict) -> dict | None:
     rel = ""
     href = None
     for key, value in dict(attrs or {}).items():
-        name = _norm_attr_name(key)
+        name = key.lower()
         if name == "rel":
             rel = str(value).strip().lower()
         elif name == "href":
@@ -899,7 +886,11 @@ class StringToHTML(object):
                 for k, v in attrs.items()
             }
 
-            child = element(**attrs)
+            # Set, not passed as keywords: a keyword is spelled anew
+            # (``clean_attribute``), and the name checked must be the one written.
+            child = element()
+            for k, v in attrs.items():
+                child._set_attribute(k, v)
             if node is None:
                 frame[0] = child
             if css is not None:

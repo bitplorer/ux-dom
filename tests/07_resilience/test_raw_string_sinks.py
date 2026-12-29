@@ -17,7 +17,9 @@ from markupsafe import Markup
 
 from ux_dom.dom import div, script
 from ux_dom.dom.htmlelement import HTMLElement
+from ux_dom.dom.src.component import Fragment
 from ux_dom.dom.src.html_string import defHTML
+from ux_dom.dom.src.svgtags import svg
 from ux_dom.dom.src.utils import raw
 from ux_dom.ui.channel_bridge import to_fragment
 
@@ -105,6 +107,19 @@ def test_invalid_utf8_bytes_child_raises():
 def test_bytearray_memoryview_child_raises(child):
     with pytest.raises(TypeError):
         div(child)
+
+
+@pytest.mark.parametrize("make", [div, svg, Fragment])
+@pytest.mark.parametrize("wrap", [lambda d: d, lambda d: [d], lambda d: (x for x in [(d,)])])
+def test_a_dict_child_raises_and_sets_no_attribute(make, wrap):
+    with pytest.raises(TypeError, match="keywords"):
+        make(wrap({"title": "t"}))
+    for add in (lambda n, c: n.add(c), lambda n, c: n.__iadd__(c)):
+        node = make(div())
+        before = _render(node)
+        with pytest.raises(TypeError, match="keywords"):
+            add(node, wrap({"title": "t"}))
+        assert _render(node) == before
 
 
 # ── to_fragment ──────────────────────────────────────────────────────────
@@ -256,14 +271,12 @@ def test_setitem_rejects_non_children(value):
 def _set_control(how, key, value):
     if how == "kwarg":
         return div("x", **{key: value})
-    if how == "dict":
-        return div({key: value}, "x")
     node = div("x")
     node[key] = value
     return node
 
 
-@pytest.mark.parametrize("how", ["kwarg", "dict", "item"])
+@pytest.mark.parametrize("how", ["kwarg", "item"])
 @pytest.mark.parametrize("key", ["open_tag", "close_tag"])
 def test_plain_str_open_close_tag_is_rejected(how, key):
     node = _set_control(how, key, IMG)
@@ -304,8 +317,6 @@ BAD_NAMES = [
 def _named(how, name):
     if how == "kwarg":
         return div("x", tagname=name)
-    if how == "dict":
-        return div({"tagname": name}, "x")
     if how == "item":
         node = div("x")
         node["tagname"] = name
@@ -466,7 +477,7 @@ def test_document_mode_drops_bad_doctype():
 # ── tagname is never read from the attribute dict ───────────────────────
 
 
-@pytest.mark.parametrize("how", ["kwarg", "dict", "item"])
+@pytest.mark.parametrize("how", ["kwarg", "item"])
 @pytest.mark.parametrize("name", BAD_NAMES + ["section"])
 def test_tagname_attribute_does_not_rename(how, name):
     """kwarg / dict / tag["tagname"] are an HTML attribute, never the name."""
