@@ -64,7 +64,7 @@ def test_every_write_path_is_governed():
     with pytest.raises(TypeError):
         tag["disabled"] = "no"
     with pytest.raises(TypeError):
-        input_({"readonly": "readonly"})
+        input_(readonly="readonly")
     with pytest.raises(TypeError), input_():
         attr(required="yes")
     with pytest.raises(TypeError):

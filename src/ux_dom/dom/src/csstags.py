@@ -39,7 +39,7 @@ class Keyframes(extension.StyleTags):
                     f"{key}={value} is not dict or {self.EmptyStyleTag.__class__} type"
                 )
             if not isinstance(value, self.EmptyStyleTag):
-                self.attributes[key] = self.EmptyStyleTag(value)
+                self.attributes[key] = self.EmptyStyleTag(**value)
         return super()._render_attribute(sb, indent_level, indent_str, pretty)
 
     @staticmethod
