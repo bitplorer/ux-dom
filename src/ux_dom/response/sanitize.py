@@ -16,6 +16,9 @@ to ``sanitize_html`` of the whole text, wherever the chunks were split.
 The text held between two boundaries is at most ``max_chars`` characters
 (``MAX_BUFFER_CHARS`` by default). Past that the stream fails closed: it
 raises :class:`HtmlStreamOverflow` and emits nothing of the held text.
+
+Every string, and every piece of a stream, also stays within
+:class:`HtmlLimits`; past one of them :class:`HtmlTooLarge` is raised.
 """
 
 from __future__ import annotations
@@ -23,11 +26,19 @@ from __future__ import annotations
 import typing as T
 
 from ux_dom.dom.src.html_string import _sanitized_html
-from ux_dom.dom.src.parse_html import HtmlCuts
+from ux_dom.dom.src.parse_html import (
+    HtmlCuts,
+    HtmlLimits,
+    HtmlTooLarge,
+    configure_html_limits,
+)
 
 __all__ = [
     "MAX_BUFFER_CHARS",
+    "HtmlLimits",
     "HtmlStreamOverflow",
+    "HtmlTooLarge",
+    "configure_html_limits",
     "sanitize_html",
     "sanitize_html_stream",
 ]
@@ -37,7 +48,7 @@ MAX_BUFFER_CHARS = 1 << 20
 Chunks = T.Union[T.Iterable[str], T.AsyncIterable[str]]
 
 
-class HtmlStreamOverflow(ValueError):
+class HtmlStreamOverflow(HtmlTooLarge):
     """A stream held more than ``max_chars`` characters without a safe boundary."""
 
 

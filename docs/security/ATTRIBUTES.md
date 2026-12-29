@@ -276,9 +276,11 @@ thrown away. `style`, `meta`, and `link` are not fragment tags.
 `rt`; a block start tag closes an open `p`), a table gets its implied
 `tbody` / `tr` / `colgroup`, a stray `</p>` is `<p></p>` and `</br>` is
 `<br>`, a breakout tag (`<p>`, `<div>`, `<img>`, …) ends `<svg>` / `<math>`,
-and `<div/>` opens a `div`. As in Chromium, an element opened below 512
-others is attached next to the 512th, so a parsed tree is at most 512 deep
-(`parse_html.MAX_TREE_DEPTH`). Parsing, the sanitizer's walk and rendering
+and `<div/>` opens a `div`. A string with more than 512 open elements raises
+`HtmlTooLarge` ([limits](../reference/API_SURFACE.md)). Where the app raises that
+limit, an element opened below 512 others is attached next to the 512th, as in
+Chromium, so a parsed tree is at most 512 deep (`parse_html.MAX_TREE_DEPTH`).
+Parsing, the sanitizer's walk and rendering
 use their own stacks, not recursion: no input raises `RecursionError`, and
 time is linear in the input. A tree built with the DOM API is not capped
 and also renders at any depth. Not modelled, so the tree can still differ

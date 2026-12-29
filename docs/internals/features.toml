@@ -155,9 +155,13 @@ symbols = [
   "ux_dom.response.sanitize:sanitize_html",
   "ux_dom.response.sanitize:sanitize_html_stream",
   "ux_dom.response.sanitize:HtmlStreamOverflow",
+  "ux_dom.dom.src.parse_html:HtmlLimits",
+  "ux_dom.dom.src.parse_html:HtmlTooLarge",
+  "ux_dom.dom.src.parse_html:configure_html_limits",
 ]
 tests = [
   "tests/07_resilience/test_sanitized_stream.py",
+  "tests/07_resilience/test_html_limits.py",
   "tests/06_browser/test_sanitized_stream_browser.py",
 ]
 docs = ["docs/adr/0002-html-string-sanitizer-policy.md"]

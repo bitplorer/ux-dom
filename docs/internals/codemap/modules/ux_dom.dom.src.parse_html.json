@@ -1,6 +1,7 @@
 {
  "ux_dom.dom.src.parse_html": {
   "consumers": [
+   "docs/reference/API_SURFACE.md",
    "tests/01_core/test_builtin_mro_behaviour.py",
    "tests/01_core/test_first_line_feed.py",
    "tests/01_core/test_full_mro_behaviour_integration.py",
@@ -13,9 +14,11 @@
    "tests/06_browser/test_tree_construction_browser.py",
    "tests/07_resilience/test_comment_end.py",
    "tests/07_resilience/test_entity_roundtrip.py",
+   "tests/07_resilience/test_html_limits.py",
    "tests/07_resilience/test_html_string_mxss.py",
    "tests/07_resilience/test_html_tree_construction.py",
-   "tests/07_resilience/test_parsed_tree_roundtrip.py"
+   "tests/07_resilience/test_parsed_tree_roundtrip.py",
+   "tests/conftest.py"
   ],
   "doc": "A simple but complete HTML to Abstract Syntax Tree (AST) parser.",
   "exported_as": [],
@@ -37,6 +40,7 @@
     "stdlib": [
      "__future__",
      "collections",
+     "dataclasses",
      "html",
      "html.parser",
      "inspect",
@@ -66,7 +70,9 @@
    "Element",
    "Entity",
    "HtmlCuts",
+   "HtmlLimits",
    "HtmlToAst",
+   "HtmlTooLarge",
    "MAX_TREE_DEPTH",
    "Pi",
    "Root",
@@ -75,6 +81,7 @@
    "Tree",
    "VoidTag",
    "XTag",
+   "configure_html_limits",
    "tokenize_html"
   ],
   "symbols": {
@@ -320,6 +327,22 @@
     },
     "public": true
    },
+   "HtmlLimits": {
+    "bases": [],
+    "decorators": [
+     "dataclass(frozen=True)"
+    ],
+    "doc": "How much HTML one string may hold. Change it with :func:`configure_html_limits`.",
+    "kind": "class",
+    "methods": {
+     "check": {
+      "doc": "",
+      "kind": "function",
+      "signature": "(self, name: str, count: int) -> None"
+     }
+    },
+    "public": true
+   },
    "HtmlToAst": {
     "bases": [
      "HTMLParser"
@@ -403,6 +426,15 @@
       "signature": "(self, data: str)"
      }
     },
+    "public": true
+   },
+   "HtmlTooLarge": {
+    "bases": [
+     "ValueError"
+    ],
+    "doc": "String HTML goes over a limit of :class:`HtmlLimits`; nothing of it is used.",
+    "kind": "class",
+    "methods": {},
     "public": true
    },
    "Pi": {
@@ -659,6 +691,12 @@
     "kind": "function",
     "public": false,
     "signature": "(attrs) -> list[tuple[str, str | None]]"
+   },
+   "configure_html_limits": {
+    "doc": "Change the limits for string HTML in this process, once at startup.",
+    "kind": "function",
+    "public": true,
+    "signature": "(**changes: int) -> HtmlLimits"
    },
    "tokenize_html": {
     "doc": "",

@@ -26,12 +26,56 @@ import inspect
 import itertools
 import re
 from collections import abc
+from dataclasses import dataclass, replace
 from html import escape, unescape
 from html.parser import HTMLParser
 import typing as T
 from typing import Any, Callable, Iterable, Iterator
 
 from ux_dom.dom.src.utils.dom_util import FIRST_LF_DROPPED, LEADING_LF
+
+
+class HtmlTooLarge(ValueError):
+    """String HTML goes over a limit of :class:`HtmlLimits`; nothing of it is used."""
+
+
+@dataclass(frozen=True)
+class HtmlLimits:
+    """How much HTML one string may hold. Change it with :func:`configure_html_limits`."""
+
+    #: Characters of the string.
+    chars: int = 1 << 20
+    #: Elements the parser makes.
+    elements: int = 50_000
+    #: Elements open at the same time. Browsers nest no deeper than 512 either.
+    open_elements: int = 512
+
+    def check(self, name: str, count: int) -> None:
+        limit = getattr(self, name)
+        if count > limit:
+            raise HtmlTooLarge(
+                f"string HTML has more than {limit:,} {name.replace('_', ' ')}; if "
+                f"it is meant to be this large, raise the limit at startup with "
+                f"ux_dom.response.configure_html_limits({name}=...)"
+            )
+
+
+_limits = HtmlLimits()
+
+
+def configure_html_limits(**changes: int) -> HtmlLimits:
+    """Change the limits for string HTML in this process, once at startup.
+
+    Pass only the fields of :class:`HtmlLimits` to change. Returns the
+    effective limits.
+    """
+    global _limits
+    limits = replace(_limits, **changes)
+    for name, value in vars(limits).items():
+        if type(value) is not int or value < 1:
+            raise ValueError(f"{name} must be a positive int, not {value!r}")
+    _limits = limits
+    return limits
 
 
 def _escape(text: str, quote: bool = True) -> str:
@@ -529,13 +573,15 @@ class Tree:
         self._at: dict[str, list[int]] = {key: [0] for key in _ROOT_KEYS}
         # Set by a start tag whose next token, if an LF, is dropped.
         self._drop_lf = False
+        self._limits, self._elements = _limits, 0
 
     def last(self) -> Element:
         """Return the last pointer which point to the actual tag scope."""
         return self.stack[-1]
 
     def _push(self, node: Element) -> None:
-        index = len(self.stack)
+        index = len(self.stack)  # the root is not an element
+        self._limits.check("open_elements", index)
         self.stack.append(node)
         for key in _stack_keys(node):
             self._at.setdefault(key, []).append(index)
@@ -571,6 +617,8 @@ class Tree:
             self._pop_to(self._pos("n:p"))
 
     def _insert(self, kind, name: str, attrs, namespace: str = "html") -> Element:
+        self._elements += 1
+        self._limits.check("elements", self._elements)
         parent = self.stack[-1]
         if parent.depth >= MAX_TREE_DEPTH:
             parent = T.cast(Element, parent.parent)
@@ -954,6 +1002,7 @@ def tokenize_html(text: str, name: str = "", convert_charrefs: bool = False) -> 
         text = ""
     elif not isinstance(text, str):
         text = str(text)
+    _limits.check("chars", len(text))
     parser = HtmlToAst(name, convert_charrefs=convert_charrefs)
     parser.feed(text)
     parser.close()

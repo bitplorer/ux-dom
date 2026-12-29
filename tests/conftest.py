@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pytest
 
+from ux_dom.dom.src import parse_html
 from ux_dom.plugins import hub as plugin_hub
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -31,6 +32,13 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 def repo_root() -> Path:
     """Repository root (parent of ``tests/``)."""
     return REPO_ROOT
+
+
+@pytest.fixture
+def raised_html_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """String HTML may nest far deeper than by default, as an app can allow."""
+    limits = parse_html.HtmlLimits(open_elements=100_000)
+    monkeypatch.setattr(parse_html, "_limits", limits)
 
 
 @pytest.fixture(autouse=True)
