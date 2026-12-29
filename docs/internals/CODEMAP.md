@@ -90,9 +90,15 @@ demand.
 | `narrative_docs` | Docs whose citations were verified. |
 | `domain` | The validated `domain.toml`: `domain`, `public_api`, `owns`, `non_goals`, `depends_on`. |
 | `external_usage` | Distribution → foreign names used (`module:Name`, or a bare module when only the module object is used). |
-| `coupling` | Per distribution, recorded and never failed: `import_sites`, `importing_modules` (the internal modules importing it), `distinct_names`, `hard_coupling` (`isinstance` / `issubclass` against, or subclassing of, a foreign name), `port_candidates` (foreign names used in annotations and never subclassed or isinstance-checked, where a Protocol could stand in). |
+| `coupling` | Per distribution, recorded and never failed: `importing_modules` (the internal modules importing it), `hard_coupling` (`isinstance` / `issubclass` against, or subclassing of, a foreign name), `port_candidates` (foreign names used in annotations and never subclassed or isinstance-checked, where a Protocol could stand in). |
 | `non_goal_warnings` | Heuristic hits for `domain.toml` non-goals (warnings only). |
 | `doc_claims` | `summary` (`docs`, `claims`, `unresolved`), `docs_ahead` and `code_ahead` findings (see [Doc claims](#doc-claims)). Recorded, never failed. |
+
+### No totals
+
+The map holds no line numbers and no totals. Two branches that each add an import would
+both write "9" where the merge needs "10": git merges that without a conflict, and the map
+on main is wrong.
 
 ### Routes
 

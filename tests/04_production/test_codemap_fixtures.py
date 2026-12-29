@@ -686,7 +686,6 @@ class TestCheckFailures(unittest.TestCase):
             ],
         )
         self.assertEqual(coupling["port_candidates"], ["yaml:Node"])
-        self.assertEqual(coupling["distinct_names"], 4)
 
 
 if __name__ == "__main__":
