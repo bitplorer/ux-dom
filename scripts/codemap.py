@@ -36,7 +36,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 SCHEMA = 2
 SCRIPT = Path(__file__).resolve()
 
@@ -55,6 +55,18 @@ SKIP_DIRS = {
 }
 # Constructors whose module-level result is reported as an ASGI app.
 ASGI_FACTORIES = {"FastAPI", "Starlette", "Litestar", "Quart"}
+# Decorators that add a route for one HTTP method.
+HTTP_VERBS = {"get", "post", "put", "patch", "delete", "head", "options"}
+# Calls that add a route, also when its path is not written as a literal.
+ROUTE_CALLS = {
+    "add_route",
+    "add_api_route",
+    "add_websocket_route",
+    "add_api_websocket_route",
+    "Route",
+    "APIRoute",
+    "WebSocketRoute",
+}
 CONFIG_KEYS = {
     "packages",
     "out_dir",
@@ -409,6 +421,18 @@ def _call_name(call: ast.Call, positional: bool = True) -> str:
     return ""
 
 
+def _path_text(node: ast.expr) -> str:
+    """A path argument as text; what is only known at run time stands in braces."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        return "".join(
+            _path_text(v) if isinstance(v, ast.Constant) else f"{{{ast.unparse(v.value)}}}"
+            for v in node.values
+        )
+    return f"{{{ast.unparse(node)}}}"
+
+
 def _signature(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
     tparams = getattr(fn, "type_params", None)
     tp = f"[{', '.join(ast.unparse(t) for t in tparams)}]" if tparams else ""
@@ -468,12 +492,13 @@ class ModuleInfo:
         self.all_errors: list[str] = []  # unreadable ``__all__`` (file:line: why)
         self.symbols: dict[str, dict] = {}
         self.asgi: list[str] = []
+        self.routes: set[str] = set()  # ``POST /action``
         self.strings: set[str] = set()  # short string constants (env var names, ...)
         self.commands: set[str] = set()  # CLI subcommand names declared here
         # External usage: ``module:Name`` (or a bare ``module``) per name used.
         self.ext_used: set[str] = set()
-        # Top-level import name -> number of import statements.
-        self.ext_sites: dict[str, int] = {}
+        # Top-level import names.
+        self.ext_tops: set[str] = set()
         # (foreign ref, "isinstance pkg.m" / "subclass pkg.m.Cls") pairs.
         self.ext_hard: set[tuple[str, str]] = set()
         self._ext_refs: dict[str, str] = {}  # local name -> "module:Name"
@@ -482,6 +507,7 @@ class ModuleInfo:
         self._scan()
         self._scan_external_usage()
         self._scan_cli_and_strings()
+        self._scan_routes()
 
     def _where(self) -> str:
         if self.root and self.path.is_relative_to(self.root):
@@ -634,20 +660,66 @@ class ModuleInfo:
                 if name:
                     self.commands.add(name)
 
+    def _scan_routes(self) -> None:
+        """HTTP and WebSocket routes, by the shape of the call that adds one."""
+        decorators = {
+            id(d)
+            for n in ast.walk(self.tree)
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+            for d in n.decorator_list
+        }
+        for n in ast.walk(self.tree):
+            if not isinstance(n, ast.Call):
+                continue
+            called = getattr(n.func, "attr", None) or getattr(n.func, "id", "")
+            low = called.lower()
+            verb = low in HTTP_VERBS and id(n) in decorators
+            if not (verb or low == "mount" or low.endswith(("route", "socket"))):
+                continue
+            args = [_path_text(a) for a in n.args]
+            args += [_path_text(k.value) for k in n.keywords if k.arg == "path"]
+            # A helper such as ``room_route`` counts when it gets a literal path.
+            path = next((a for a in args if re.match(r"(\{[^{}]*\})?/", a)), "")
+            if not path and (called in ROUTE_CALLS or low == "mount" or id(n) in decorators):
+                # Else an argument that is named like one.
+                path = next((a for a in args if re.search(r"(path|route|url)\}$", a.lower())), "")
+            if not path and called in ROUTE_CALLS and args:
+                path = args[0]
+            if not path:
+                continue
+            if verb:
+                method = called.upper()
+            elif low == "mount":
+                method = "MOUNT"
+            elif "socket" in low:
+                method = "WEBSOCKET"
+            else:
+                method = next(
+                    (
+                        "|".join(str(e.value) for e in k.value.elts)
+                        for k in n.keywords
+                        if k.arg == "methods"
+                        and isinstance(k.value, (ast.List, ast.Tuple, ast.Set))
+                        and all(isinstance(e, ast.Constant) for e in k.value.elts)
+                    ),
+                    "ROUTE",
+                )
+            self.routes.add(f"{method} {path}")
+
     def _bind_external(self, n: ast.Import | ast.ImportFrom) -> None:
         """Record the local names a foreign import binds, and count the site."""
         if isinstance(n, ast.Import):
             for a in n.names:
                 if not self._internal(a.name):
                     top = a.name.partition(".")[0]
-                    self.ext_sites[top] = self.ext_sites.get(top, 0) + 1
+                    self.ext_tops.add(top)
                     self._ext_mods.setdefault(a.asname or top, set()).add(a.name)
             return
         base = self._base(n)
         if not base or self._internal(base):
             return
         top = base.partition(".")[0]
-        self.ext_sites[top] = self.ext_sites.get(top, 0) + 1
+        self.ext_tops.add(top)
         for a in n.names:
             ref = f"{base}:{a.name}"
             self.ext_used.add(ref)
@@ -1002,6 +1074,7 @@ class CodeMap:
             },
             "main_modules": sorted(m for m in self.mods if m.endswith(".__main__")),
             "asgi": sorted(a for i in self.info.values() for a in i.asgi),
+            "routes": {m: sorted(i.routes) for m, i in self.info.items() if i.routes},
         }
 
     def _check_ref(self, what: str, ref: str) -> None:
@@ -1206,23 +1279,20 @@ class CodeMap:
 
         * usage: distribution -> sorted foreign names used (``module:Name``,
           or a bare module when only the module object is used);
-        * coupling (recorded, never failed): per distribution, import sites,
-          importing modules, distinct names, hard coupling (``isinstance`` /
+        * coupling (recorded, never failed): per distribution,
+          importing modules, hard coupling (``isinstance`` /
           ``issubclass`` against, or subclassing of, a foreign name) and port
           candidates (foreign names used in annotations that are never
           subclassed or isinstance-checked: a Protocol could stand in).
         """
         usage: dict[str, set[str]] = {}
-        sites: dict[str, int] = {}
         importers: dict[str, set[str]] = {}
         hard: dict[str, set[tuple[str, str]]] = {}
         annotated: dict[str, set[str]] = {}
         users: dict[tuple[str, str], set[str]] = {}
         for m, info in self.info.items():
-            for top, n in info.ext_sites.items():
-                d = self.dist_of(top)
-                sites[d] = sites.get(d, 0) + n
-                importers.setdefault(d, set()).add(m)
+            for top in info.ext_tops:
+                importers.setdefault(self.dist_of(top), set()).add(m)
             for ref in info.ext_used:
                 d = self.dist_of(ref)
                 usage.setdefault(d, set()).add(ref)
@@ -1236,9 +1306,7 @@ class CodeMap:
         for d in sorted(usage):
             hard_refs = {ref for ref, _ in hard.get(d, ())}
             coupling[d] = {
-                "import_sites": sites.get(d, 0),
                 "importing_modules": sorted(importers.get(d, ())),
-                "distinct_names": len(usage[d]),
                 "hard_coupling": sorted(
                     f"{how}({ref})" for ref, how in hard.get(d, ())
                 ),

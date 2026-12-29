@@ -84,15 +84,32 @@ demand.
 | `layer_graph` | Layer → other layers it imports at runtime (module or function level). |
 | `layer_violations` | Runtime edges a `layer_rules` entry forbids that `layer_exceptions` does not accept. Must be empty. |
 | `public_api` | Per package in `public_api.packages`: each public root name → defining module, following re-exports, star imports and `X = Y` aliases. |
-| `entry_points` | `scripts` (`[project.scripts]`, `gui-scripts`, `[tool.poetry.scripts]` from `projects`), `entry_points` (`[project.entry-points.*]`), `main_modules` (`*.__main__`), `asgi` (module-level `x = FastAPI(…)` / `Starlette` / `Litestar` / `Quart`). Internal targets are validated. |
+| `entry_points` | `scripts` (`[project.scripts]`, `gui-scripts`, `[tool.poetry.scripts]` from `projects`), `entry_points` (`[project.entry-points.*]`), `main_modules` (`*.__main__`), `asgi` (module-level `x = FastAPI(…)` / `Starlette` / `Litestar` / `Quart`), `routes` (module → the HTTP and WebSocket routes it adds, such as `POST /action`; see [Routes](#routes)). Internal targets are validated. |
 | `cycles_module_level` | Import SCCs larger than one, module-level edges only. |
 | `features` | The validated `features.toml`, by id. |
 | `narrative_docs` | Docs whose citations were verified. |
 | `domain` | The validated `domain.toml`: `domain`, `public_api`, `owns`, `non_goals`, `depends_on`. |
 | `external_usage` | Distribution → foreign names used (`module:Name`, or a bare module when only the module object is used). |
-| `coupling` | Per distribution, recorded and never failed: `import_sites`, `importing_modules` (the internal modules importing it), `distinct_names`, `hard_coupling` (`isinstance` / `issubclass` against, or subclassing of, a foreign name), `port_candidates` (foreign names used in annotations and never subclassed or isinstance-checked, where a Protocol could stand in). |
+| `coupling` | Per distribution, recorded and never failed: `importing_modules` (the internal modules importing it), `hard_coupling` (`isinstance` / `issubclass` against, or subclassing of, a foreign name), `port_candidates` (foreign names used in annotations and never subclassed or isinstance-checked, where a Protocol could stand in). |
 | `non_goal_warnings` | Heuristic hits for `domain.toml` non-goals (warnings only). |
 | `doc_claims` | `summary` (`docs`, `claims`, `unresolved`), `docs_ahead` and `code_ahead` findings (see [Doc claims](#doc-claims)). Recorded, never failed. |
+
+### No totals
+
+The map holds no line numbers and no totals. Two branches that each add an import would
+both write "9" where the merge needs "10": git merges that without a conflict, and the map
+on main is wrong.
+
+### Routes
+
+Found by the shape of the call, nothing is imported: `@x.get("/a")` and the other
+HTTP verbs, `@x.websocket("/a")`, `x.add_route(…)` and its relatives, `Route(…)`,
+`WebSocketRoute(…)`, `Mount(…)`, `x.mount("/a", …)`, and a helper whose name ends in
+`route` or `socket` when it gets a literal path. A part that is only known at
+run time stands in braces: `GET {path}/health`. `ROUTE` means that the call does not
+name its methods as literals. Not found: a path that a
+middleware compares by itself, and a computed path in a variable whose name does not
+end in `path`, `route` or `url` when a verb decorator or a mount gets it.
 
 ### Module fields
 
