@@ -131,7 +131,8 @@
      "pathlib",
      "textwrap",
      "typing",
-     "warnings"
+     "warnings",
+     "weakref"
     ]
    },
    "type_checking": {}
@@ -312,9 +313,19 @@
       "signature": "(self, *args)"
      },
      "_add_attrs_to_child": {
+      "doc": "``taken``: the nodes of a ``ReactiveComponent`` that have them, by id. One that comes",
+      "kind": "function",
+      "signature": "(self, child: Union[extension.Tags, dom_tag], attributes: dict, *, apply_unique: bool=True, taken: Union[WeakValueDictionary, None]=None)"
+     },
+     "_hand_on": {
       "doc": "",
       "kind": "function",
-      "signature": "(self, child: Union[extension.Tags, dom_tag], *, apply_unique: bool=True, attributes: Union[dict, None]=None)"
+      "signature": "(self, child, attributes: dict, apply_unique: bool, taken)"
+     },
+     "_merge_attrs": {
+      "doc": "",
+      "kind": "function",
+      "signature": "(self, child, attributes: dict, *, apply_unique: bool)"
      },
      "render": {
       "doc": "",
@@ -389,6 +400,16 @@
       "kind": "function",
       "signature": "(self) -> dict"
      },
+     "_keep_groups": {
+      "doc": "Only what these groups gave stays; the tags are built again without the rest.",
+      "kind": "function",
+      "signature": "(self, groups: set) -> None"
+     },
+     "_note_rendered": {
+      "doc": "",
+      "kind": "function",
+      "signature": "(self, extras=()) -> None"
+     },
      "_re_render": {
       "doc": "Rebuild the tree from ``states``. If that fails, the old tree stays.",
       "kind": "function",
@@ -418,6 +439,11 @@
       "doc": "",
       "kind": "function",
       "signature": "(self) -> None"
+     },
+     "_tree": {
+      "doc": "Every node from here on with its children and attributes, to put them back.",
+      "kind": "function",
+      "signature": "(self) -> list"
      }
     },
     "public": true
@@ -433,6 +459,12 @@
     "kind": "function",
     "public": false,
     "signature": "(args)"
+   },
+   "_leave_groups": {
+    "doc": "``node`` moves to another group: what the groups around it gave does not go along.",
+    "kind": "function",
+    "public": false,
+    "signature": "(node)"
    },
    "_markdown_converter": {
     "doc": "Resolve ``markdown=`` (when ``render`` does not take it) to a converter.",

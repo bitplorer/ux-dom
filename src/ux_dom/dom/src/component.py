@@ -22,7 +22,8 @@ from dataclasses import dataclass, field, fields
 from functools import lru_cache
 from pathlib import Path
 from textwrap import dedent
-from typing import Iterable, List, Union
+from typing import ClassVar, Iterable, List, Union
+from weakref import WeakValueDictionary
 
 from marko import convert as markdown
 
@@ -350,7 +351,13 @@ class Component(extension.Tags):
 
     def to_dict(self, exclude=None) -> dict:
         """The component's own fields, copied. Tags and what cannot be copied are not."""
-        return _copied(self._own_fields(exclude))
+        copies = {}
+        for name, value in self._own_fields(exclude).items():
+            try:
+                copies[name] = _copied(value)
+            except RecursionError:  # it contains itself
+                copies[name] = value
+        return copies
 
     def render(self, *args, **kwargs) -> Union[dom_tag, extension.Tags, str]:  # noqa
         raise NotImplementedError(
@@ -438,6 +445,19 @@ def _copied(value):
         return value
 
 
+def _leave_groups(node):
+    """``node`` moves to another group: what the groups around it gave does not go along."""
+    inside: set = set()
+    nodes = [node]
+    while nodes:
+        current = nodes.pop()
+        if isinstance(current, Component) and id(current) not in inside:
+            inside.add(id(current))
+            if isinstance(current, ReactiveComponent):
+                current._keep_groups(inside)
+            nodes.extend(current.children)
+
+
 def _flat(args):
     """``args`` with every iterable that ``add()`` would read opened, once."""
     for arg in args:
@@ -487,32 +507,48 @@ class Fragment(Component):
     def _add_attrs_to_child(
         self,
         child: Union[extension.Tags, dom_tag],
+        attributes: dict,
         *,
         apply_unique: bool = True,
-        attributes: Union[dict, None] = None,
+        taken: Union[WeakValueDictionary, None] = None,
     ):
-        attributes = self.attributes if attributes is None else attributes
+        """``taken``: the nodes of a ``ReactiveComponent`` that have them, by id. One that comes
+        back after a change does not get them again."""
+        if taken is not None and taken.get(id(child)) is child:
+            return
+        self._hand_on(child, attributes, apply_unique, taken)
+        if taken is not None:
+            taken[id(child)] = child
+
+    def _hand_on(self, child, attributes: dict, apply_unique: bool, taken):
         if isinstance(child, Component):
             # A Component is not in the HTML itself: its tag gets the attributes, or each of its tags.
             if isinstance(child, ReactiveComponent) and attributes:
-                child._ux_dom_given = [
-                    *child._ux_dom_given,
-                    (self, dict(attributes), apply_unique),
-                ]
+                taken = WeakValueDictionary() if taken is None else taken
+                given = (*child._ux_dom_given, (self, attributes, apply_unique, taken))
+                object.__setattr__(child, "_ux_dom_given", given)
             entry = getattr(child, "_entry", child)
             if entry is not child:
                 return self._add_attrs_to_child(
-                    entry, apply_unique=apply_unique, attributes=attributes
+                    entry, attributes, apply_unique=apply_unique, taken=taken
                 )
             for inner in child.children:
                 if isinstance(inner, (extension.Tags, dom_tag)):
                     self._add_attrs_to_child(
-                        inner, apply_unique=apply_unique, attributes=attributes
+                        inner, attributes, apply_unique=apply_unique, taken=taken
                     )
                     apply_unique = False
             if not isinstance(child, Fragment):
                 return
             # A nested group hands them on to children that it gets later.
+        before = dict(child.attributes)
+        try:
+            self._merge_attrs(child, attributes, apply_unique=apply_unique)
+        except Exception:
+            child.attributes = before
+            raise
+
+    def _merge_attrs(self, child, attributes: dict, *, apply_unique: bool):
         # here we are adding safe_attributes because we need a way to bypass
         # escaping of attribute values for
 
@@ -590,9 +626,12 @@ class Fragment(Component):
         # First *tag* child may receive id=; further siblings get shared attrs only.
         apply_unique = not getattr(self, "_ux_dom_frag_unique_applied", False)
         children = list(_flat(args))
+        attributes = dict(self.attributes)
         for child in children:
             if isinstance(child, (extension.Tags, dom_tag)):
-                self._add_attrs_to_child(child, apply_unique=apply_unique)
+                if child.parent is not None and child.parent is not self:
+                    _leave_groups(child)
+                self._add_attrs_to_child(child, attributes, apply_unique=apply_unique)
                 if apply_unique:
                     object.__setattr__(self, "_ux_dom_frag_unique_applied", True)
                     apply_unique = False
@@ -676,16 +715,16 @@ class ReactiveComponent(Component):
     * Attributes that a ``Fragment`` gave are given again to the new tags.
     """
 
-    # What groups gave this component: (group, attributes, whether an id was for it).
-    _ux_dom_given = ()
+    # What groups gave this component: (group, attributes, whether an id was for it, who has them).
+    _ux_dom_given: ClassVar[tuple] = ()
     # The children that came from render(), not from add().
-    _ux_dom_rendered = ()
+    _ux_dom_rendered: ClassVar[tuple] = ()
 
     def __init__(self, *args, **kwargs):
         # Constructor kwargs (attrs + field overrides) seed reactive state
         object.__setattr__(self, "_ux_dom_states", dict(kwargs))
         super(ReactiveComponent, self).__init__(*args, **kwargs)
-        self._ux_dom_rendered = list(self._root().children)
+        self._note_rendered()
         self._snapshot_states()
 
     def __post_init__(self, *args, **kwargs):
@@ -705,7 +744,7 @@ class ReactiveComponent(Component):
             merged = {**seed, **self._own_fields()}
             object.__setattr__(self, "_ux_dom_states", merged)
             Component.__init__(self, **merged)
-            self._ux_dom_rendered = list(self._root().children)
+            self._note_rendered()
         self._snapshot_states()
 
     def _snapshot_states(self) -> None:
@@ -791,46 +830,74 @@ class ReactiveComponent(Component):
 
     def _root(self):
         """The tag that a chain of components ends in, or the last one if it has several tags."""
-        node = self
+        node: dom_tag = self
         while (entry := getattr(node, "_entry", node)) is not node:
             node = entry
         return node
+
+    def _note_rendered(self, extras=()) -> None:
+        kept = {id(node) for node in extras}
+        rendered = tuple(node for node in self._root().children if id(node) not in kept)
+        object.__setattr__(self, "_ux_dom_rendered", rendered)
+
+    def _keep_groups(self, groups: set) -> None:
+        """Only what these groups gave stays; the tags are built again without the rest."""
+        before = self._ux_dom_given
+        given = tuple(one for one in before if id(one[0]) in groups)
+        if len(given) == len(before):
+            return
+        object.__setattr__(self, "_ux_dom_given", given)
+        try:
+            self._re_render(**{**self._get_states(), **self._own_fields()})
+        except Exception:
+            object.__setattr__(self, "_ux_dom_given", before)
+            raise
+
+    def _tree(self) -> list:
+        """Every node from here on with its children and attributes, to put them back."""
+        takens = [one[3] for one in self._ux_dom_given]
+        tree: dict = {}
+        nodes: list = [self]
+        while nodes:
+            node = nodes.pop()
+            if id(node) not in tree:
+                new = [taken for taken in takens if taken.get(id(node)) is not node]
+                tree[id(node)] = node, list(node.children), dict(node.attributes), new
+                nodes.extend(c for c in node.children if isinstance(c, dom_tag))
+        return list(tree.values())
 
     def _re_render(self, **states) -> extension.Tags:  # noqa
         """Rebuild the tree from ``states``. If that fails, the old tree stays."""
         rendered = {id(node) for node in self._ux_dom_rendered}
         extras = [node for node in self._root().children if id(node) not in rendered]
-        old_entry, old_children = self._entry, self.children
-
-        elements = self._render_call(states)
-
-        super(Component, self)._clear()
-        del self._entry
+        old_entry, old_tree = self._entry, self._tree()
         try:
+            # A tag from a field leaves the old tree here already.
+            elements = self._render_call(states)
+            super(Component, self)._clear()
+            del self._entry
             self._attach_render_result(elements)
-            # A tag that render() returns every time has them already.
-            kept = {id(node) for node in old_children}
             tags = [c for c in self.children if isinstance(c, (extension.Tags, dom_tag))]
-            for group, attributes, apply_unique in self._ux_dom_given:
+            for group, attributes, apply_unique, taken in self._ux_dom_given:
                 for index, tag in enumerate(tags):
-                    if id(tag) not in kept:
-                        group._add_attrs_to_child(
-                            tag,
-                            apply_unique=apply_unique and index == 0,
-                            attributes=attributes,
-                        )
+                    group._add_attrs_to_child(
+                        tag,
+                        attributes,
+                        apply_unique=apply_unique and index == 0,
+                        taken=taken,
+                    )
         except Exception:
             super(Component, self)._clear()
-            self.children = old_children
-            for node in old_children:
-                node.parent = self
+            for node, children, attributes, new in old_tree:
+                node.children, node.attributes = children, attributes
+                for taken in new:
+                    taken.pop(id(node), None)
+                for child in children:
+                    if isinstance(child, dom_tag):
+                        child.parent = node
             self._entry = old_entry
             raise
-        self._ux_dom_rendered = [
-            node
-            for node in self._root().children
-            if not any(node is extra for extra in extras)
-        ]
+        self._note_rendered(extras)
         self._root()._add(extras)
         return self._entry
 

@@ -198,3 +198,81 @@ def test_the_page_around_the_component_is_not_copied():
     c.n = 2
     assert "n2" in _html(page)
     assert c.to_dict() == {"n": 2}
+
+
+@pytest.mark.parametrize("why", ["render", "group"])
+def test_a_failed_change_keeps_a_tag_that_a_field_holds(why):
+    @dataclass(eq=False)
+    class Panel(ReactiveComponent):
+        n: int = 0
+        body: object = None
+
+        def render(self, n=0, body=None):
+            if n == 0:
+                return div("n0", body)
+            body["x-data"] = "dropdown()"
+            if why == "render":
+                div(body)
+                raise ValueError("broken")
+            return body
+
+    c = Panel(body=span("b"))
+    page = Fragment(c, x_data={"a": 1}, className="g")
+    before = _html(page)
+    c.n = 1
+    for _ in range(2):
+        with pytest.raises(ValueError):
+            _html(page)
+        assert _html(page) == before
+        c.n = 1
+
+
+@pytest.mark.parametrize(
+    "show",
+    [lambda tab: tab, lambda tab: Fragment(tab), lambda tab: _component(tab), lambda tab: [tab, span("s")]],
+    ids=["tag", "fragment", "component", "list"],
+)
+def test_a_tag_that_comes_back_takes_a_group_once(show):
+    tabs = [div("a", **{"@click": "own()"}), div("b", **{"@click": "own()"})]
+
+    @dataclass(eq=False)
+    class Tabs(ReactiveComponent):
+        i: int = 0
+
+        def render(self, i=0):
+            return show(tabs[i])
+
+    c = Tabs(i=1)
+    page = Fragment(Fragment(c, className="in"), **{"class": "out", "@click": "x()"})
+    for i in (0, 1, 0, 1):
+        c.i = i
+        assert f'<div @click="own(); x()" class="in out">{"ab"[i]}</div>' in _html(page)
+
+
+def test_a_value_that_contains_itself_paints():
+    @dataclass(eq=False)
+    class First(ReactiveComponent):
+        rows: list = field(default_factory=list)
+
+        def render(self, rows=()):
+            return div(rows[0])
+
+    loop = ["a"]
+    loop.append({"again": loop})
+    c = First(rows=loop)
+    assert _html(c) == "<div>a</div>"
+    c.rows = ["b"]
+    assert _html(c) == "<div>b</div>"
+
+
+def test_a_new_page_around_the_same_component_starts_anew():
+    c, plain = One(n=1), div("p")
+    for i in range(5):
+        page = Fragment(Fragment(c, className="in"), className=f"g{i}", data_v=str(i))
+        assert _html(page) == f'<div class="own in g{i}" data-v="{i}">n1</div>'
+        assert len(c._ux_dom_given) == 2
+    c.n = 2
+    assert _html(page) == '<div class="own in g4" data-v="4">n2</div>'
+    before = set(vars(plain))
+    Fragment(plain, data_v="1")
+    assert set(vars(plain)) == before

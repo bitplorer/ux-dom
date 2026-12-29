@@ -36,7 +36,8 @@ assert "1" in str(c)
 4. Do **not** name methods `add` if you need `Component.add` for children —
    use `increment` / `bump` / etc.
 5. **One instance per page and visitor.** The instance is the state: whoever paints it next sees the
-   last values. Attributes that a group gave its tags stay on it as well.
+   last values. In a new group the component builds its tags again, without the attributes of the
+   old group; a tag that `render()` returns every time keeps them.
 
 ## Alternate pattern (``super().__init__``)
 
@@ -66,7 +67,8 @@ See also [COMPONENTS.md](COMPONENTS.md).
 ## Fail-closed re-render (0.1 hardening)
 
 1. **`render()` runs before the old tree is cleared.** If `render` raises, the
-   previous DOM tree and parent slot remain usable.
+   previous DOM tree and parent slot remain usable, with a tag from a field that `render` had
+   already used.
 2. **Multi-root** (`return [a, b]`) always uses `_entry is self` — never a bare
    list (that used to break on the next update with `list has no attribute add`).
 3. **Re-entrancy:** nested updates during an in-flight re-render are ignored
