@@ -31,7 +31,11 @@ from html.parser import HTMLParser
 import typing as T
 from typing import Any, Callable, Iterable, Iterator
 
-from ux_dom.dom.src.utils.dom_util import FIRST_LF_DROPPED, LEADING_LF
+from ux_dom.dom.src.utils.dom_util import (
+    FIRST_LF_DROPPED,
+    LEADING_LF,
+    short_references,
+)
 
 
 def _escape(text: str, quote: bool = True) -> str:
@@ -933,7 +937,7 @@ def _finish_numeric_reference(match: re.Match[str]) -> str:
 
 
 def _finish_numeric_references(text: str) -> str:
-    text = text.replace(_ADDED, "\ufffd")
+    text = short_references(text.replace(_ADDED, "\ufffd"))
     return _UNFINISHED_NUMERIC.sub(_finish_numeric_reference, text)
 
 

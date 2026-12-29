@@ -385,6 +385,12 @@
     "public": true,
     "signature": "(attribute, value, tag='')"
    },
+   "short_references": {
+    "doc": "``text`` with no numeric reference too long for ``int()``, which raises.",
+    "kind": "function",
+    "public": false,
+    "signature": "(text)"
+   },
    "true_false_words": {
     "doc": "The texts for ``True`` and ``False`` on this attribute, where ``None`` omits it; else None.",
     "kind": "function",

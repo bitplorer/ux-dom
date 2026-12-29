@@ -27,7 +27,7 @@ from marko import convert as markdown
 
 from ux_dom.dom.src import csstags, htmltags, jinjatags, svgtags
 from ux_dom.dom.src.concurrency import multi_tree_lock
-from ux_dom.dom.src.dom_tag import dom_tag
+from ux_dom.dom.src.dom_tag import _export_text, dom_tag
 from ux_dom.dom.src.html_string import defHTML
 from ux_dom.dom.src.utils.dom_util import raw
 from ux_dom.dom.src import ext as extension
@@ -691,7 +691,8 @@ class ReactiveComponent(Component):
         return args, dict(kwargs)
 
     def _build(self) -> None:
-        child = self._content(*self._arguments())
+        with _export_text(None):  # what ``render()`` renders itself is a plain result
+            child = self._content(*self._arguments())
         dom_tag._clear(self)
         self._entry = self
         self._attach(child)

@@ -8,10 +8,12 @@ import random
 
 import pytest
 
-from ux_dom.dom import a, div, li, p, script
+from ux_dom import ReactiveComponent
+from ux_dom.dom import a, comment, div, li, p, script, span
 from ux_dom.dom.src.dom_tag import dom_tag
 from ux_dom.dom.src.jinjatags import For, Var, render_jinja
 from ux_dom.dom.src.utils import dom_text
+from ux_dom.dom.src.utils.dom_util import lazy
 from ux_dom.plugins.csp import reset_nonce, set_nonce, stamp_nonce, stamp_tree
 from ux_dom.response.serialize import prepare_html_body, to_html_bytes
 
@@ -153,3 +155,46 @@ def test_property_any_text_round_trips_through_jinja_export():
         assert "{" not in out and "}" not in out, t
         if t:
             assert html.unescape(out).count(t) >= 2, t
+
+
+class _Named:
+    def __str__(self):
+        return "{{ 7*7 }}"
+
+
+class _Live(ReactiveComponent):
+    def render(self):
+        return div("{{ 7*7 }}", title="{{ 7*7 }}")
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: div(x_data={"q": "{{ 7*7 }}"}),
+        lambda: div(data_a=["{{ 7*7 }}"]),
+        lambda: div(title=_Named()),
+        lambda: div(**{"data-{{7*7}}": "x"}),
+        lambda: div(**{"x{{7*7}}": None}),
+        lambda: div(title=span("{{ 7*7 }}")),
+        lambda: div(lazy(lambda: "{{ 7*7 }}")),
+        lambda: div(lazy(lambda: _Named())),
+        lambda: div(lazy(lambda: p("{{ 7*7 }}", title="{{ 7*7 }}"))),
+        lambda: div(_Live()),
+        lambda: comment("{{ 7*7 }}"),
+        lambda: For("n in ns", p("{{ 7*7 }}", x_data={"a": "{{ 7*7 }}"})),
+    ],
+)
+def test_data_is_never_template_code_wherever_it_is_written(make):
+    out = str(render_jinja(make(), ns=[1]))
+    assert "49" not in out
+    assert "7*7" in out
+
+
+def test_text_that_a_late_value_renders_itself_is_unchanged():
+    out = str(render_jinja(div(lazy(lambda: str(p("{a}"))))))
+    assert html.unescape(out).count("{a}") == 1
+
+
+def test_a_template_value_in_an_attribute_stays_live():
+    out = str(render_jinja(a("go", title=Var("n"), x_data={"a": 1}), n="{x}"))
+    assert 'title="{x}"' in out

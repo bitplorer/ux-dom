@@ -72,6 +72,8 @@ Two layers:
 
 1. **Jinja tag DSL** — `from ux_dom.dom.src.jinjatags import For, If, Block, Var, …`  
    Build trees that render to Jinja source; call `node(**context)` / `render_jinja` to expand.
+   Only the Jinja tags, `raw()` and `Markup` controls are template code. Text, attribute names and
+   values, `lazy()` results and `ReactiveComponent` content are data, so their braces show as text.
 2. **`JinjaElement`** — Component that delegates to `render_jinja` when called with options.
 
 ```python

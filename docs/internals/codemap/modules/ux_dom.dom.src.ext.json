@@ -69,7 +69,8 @@
      "re",
      "textwrap",
      "threading",
-     "typing"
+     "typing",
+     "weakref"
     ]
    },
    "type_checking": {}

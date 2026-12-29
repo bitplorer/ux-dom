@@ -56,6 +56,7 @@
      "builtins",
      "collections.abc",
      "dataclasses",
+     "functools",
      "html.entities",
      "re",
      "types",
@@ -213,6 +214,9 @@
     "signature": "(name: str, document: bool, custom: frozenset[str]) -> bool"
    },
    "create_dynamic_element": {
+    "decorators": [
+     "lru_cache(maxsize=256)"
+    ],
     "doc": "Build (or reuse) a Tags subclass for unknown HTML/custom tag names.",
     "kind": "function",
     "public": false,

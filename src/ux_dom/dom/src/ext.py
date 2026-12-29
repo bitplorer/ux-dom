@@ -23,12 +23,13 @@ import threading
 import typing
 from contextvars import ContextVar
 from pathlib import Path
+from weakref import WeakKeyDictionary
 
 from jinja2.utils import htmlsafe_json_dumps
 from markupsafe import Markup
 
 from ux_dom.dom.src.dom1core import dom1core
-from ux_dom.dom.src.dom_tag import _NAMESPACE_MEMO, dom_tag
+from ux_dom.dom.src.dom_tag import _NAMESPACE_MEMO, _for_export, dom_tag
 from ux_dom.dom.src.utils.dom_util import (
     dom_text,
     escape,
@@ -89,7 +90,8 @@ _WALKER_INLINED_HOOKS = (
     "_render_close_tag",
     "_render_children",
 )
-_walker_delegates: dict = {}  # type -> bool, filled once per class
+# type -> bool, filled once per class; weak, so a class can still be freed
+_walker_delegates: WeakKeyDictionary = WeakKeyDictionary()
 
 
 def _delegates_to_render(cls) -> bool:
@@ -480,9 +482,11 @@ class Tags(dom_tag, dom1core):
             attribute = checked_attr_name(attribute)
             if value is True and attribute.lower() in self.boolean_attributes:
                 value = attribute
+            shown = _for_export(attribute)
             if value is None:
-                yield " %s" % attribute
+                yield " %s" % shown
                 continue
+            live = isinstance(value, dom_tag)  # ``href=Var("link")``
             if attribute == "class":
                 value = self._wrap_attr_value(
                     value, indent_level, indent_str, pretty
@@ -490,17 +494,16 @@ class Tags(dom_tag, dom1core):
             if not isinstance(value, (dict, list)):
                 value = safe_attr_value(attribute, value, name)
                 if self.safe_attributes.get(attribute, True):
-                    yield ' %s="%s"' % (attribute, escape(str(value), True))
+                    text = escape(str(value), True)
                 else:
-                    yield ' %s="%s"' % (attribute, escape_attr_minimal(value))
+                    text = escape_attr_minimal(value)
+                yield ' %s="%s"' % (shown, _for_export(text, live))
             else:
                 # The JSON text is what the browser reads (SMIL splits it on
                 # ``;``), so the URL check runs on it, not on the object (#86).
                 dumped = safe_attr_value(attribute, htmlsafe_json_dumps(value), name)
-                yield " %s='%s'" % (
-                    attribute,
-                    escape(str(dumped), quote=False),
-                )
+                text = escape(str(dumped), quote=False)
+                yield " %s='%s'" % (shown, _for_export(text))
 
     def _render_attribute(self, sb, indent_level, indent_str, pretty):
         for tok in self._iter_html_attrs(indent_level, indent_str, pretty):
@@ -518,7 +521,9 @@ class Tags(dom_tag, dom1core):
         pretty=None,
     ):
         if open_tag:
-            sb.append("%s" % open_tag)
+            # A comment or doctype holds data; other markup may be template code.
+            live = not self.left_delimiter.startswith("<!")
+            sb.append(_for_export("%s" % open_tag, live))
         else:
             sb.append(self.left_delimiter)
             sb.append(checked_tag_name(name))
@@ -528,7 +533,7 @@ class Tags(dom_tag, dom1core):
 
     def _render_close_tag(self, /, sb, name, close_tag):
         if close_tag:
-            sb.append("%s" % close_tag)
+            sb.append(_for_export("%s" % close_tag, live=True))
         else:
             sb.append("".join([self.left_delimiter, "/"]))
             sb.append(checked_tag_name(name))
@@ -601,6 +606,8 @@ class Tags(dom_tag, dom1core):
                     # The render holds the tree lock already; ``__render__``
                     # would walk to the root again for every text (#125).
                     child = "".join(child._render([]))
+                else:
+                    child = _for_export(child)
 
                 if child or any(child):
                     if pretty:
