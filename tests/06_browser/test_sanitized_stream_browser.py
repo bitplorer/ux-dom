@@ -17,11 +17,14 @@ import subprocess
 import unittest
 from pathlib import Path
 
+import pytest
+
 from ux_dom.response import sanitize_html, sanitize_html_stream
 
 from browser_gate import NODE, require_browser
 from sanitizer_corpus import corpus
 
+pytestmark = pytest.mark.usefixtures("raised_html_limits")  # deep strings in the corpus
 ROOT = Path(__file__).resolve().parents[2]
 HARNESS = ROOT / "tests" / "browser" / "exec_oracle_harness.mjs"
 SEEDS = range(8)

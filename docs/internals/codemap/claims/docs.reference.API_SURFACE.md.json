@@ -17,6 +17,11 @@
     "text": "MAX_BUFFER_CHARS"
    },
    {
+    "kind": "import",
+    "resolved": true,
+    "text": "ux_dom.response:configure_html_limits"
+   },
+   {
     "kind": "module",
     "resolved": true,
     "text": "ux_dom"
@@ -45,6 +50,11 @@
     "kind": "module",
     "resolved": true,
     "text": "ux_dom.plugins"
+   },
+   {
+    "kind": "module",
+    "resolved": true,
+    "text": "ux_dom.response"
    },
    {
     "kind": "module",

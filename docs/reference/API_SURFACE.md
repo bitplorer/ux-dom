@@ -91,7 +91,10 @@ is internal and may move; these four names are the supported path.
 |--------|------|--------|
 | `sanitize_html` | fn | Untrusted HTML `str` → sanitized HTML `str`: exactly the `defHTML` nodes rendered with `pretty=False`, nothing added (no trailing newline). A `Markup` (`__html__`) is returned verbatim. |
 | `sanitize_html_stream` | fn | Sync or async iterable of `str` chunks → iterator of the same kind. Joined, the pieces equal `sanitize_html` of the joined chunks, wherever the chunks are split. A `Markup` chunk is verbatim and ends the fragment before it. |
-| `HtmlStreamOverflow` | exc | `ValueError`: more than `max_chars` characters arrived without a safe boundary. The held text is not emitted. |
+| `HtmlTooLarge` | exc | `ValueError`: string HTML is over a limit. Nothing of it is used. |
+| `configure_html_limits` | fn | Changes the limits of the process at startup, such as `configure_html_limits(chars=4_000_000)`. Returns the effective `HtmlLimits`. |
+| `HtmlLimits` | class | The limits: `chars`, `nodes`, `open_elements`. |
+| `HtmlStreamOverflow` | exc | `HtmlTooLarge`: more than `max_chars` characters arrived without a safe boundary. The held text is not emitted. |
 | `MAX_BUFFER_CHARS` | const | Default `max_chars`: `1 << 20` characters. |
 
 A stream is buffered up to safe boundaries: points where the tokenizer has
@@ -110,9 +113,25 @@ is 1 to 10 MiB per stream, so 1,000 concurrent streams can hold 1 to 10 GiB;
 pass a lower `max_chars` when that is too much. The default is not lower
 because a page wrapped in one element is held whole: the largest ux-compose
 app page measured holds 66,606 characters, more than 64 KiB (#124).
-Input of any nesting depth is handled: end tags are implied as a browser
-implies them and the parsed tree is at most 512 deep, as in Chromium; nothing
-raises `RecursionError` ([security/ATTRIBUTES.md](../security/ATTRIBUTES.md)).
+**Limits.** One HTML string (`sanitize_html`, `defHTML`, `Fragment("<p>")`,
+`HTMLElement`, Markdown, `srcdoc`), or one piece of a stream, may hold 1,048,576
+characters, 30,000 nodes (elements, texts, character references and comments)
+and 512 open elements. Over a limit it raises
+`HtmlTooLarge` and is not cut short. The largest strings we measured, two
+changelogs as HTML and all example components on one page, hold 138,000
+characters, 7,700 nodes and 7 open elements. An app that needs more raises a
+limit once at startup:
+
+```python
+from ux_dom.response import configure_html_limits
+
+configure_html_limits(chars=4_000_000, nodes=200_000)
+```
+
+The time grows with the nodes. Above 512 open elements it can grow much
+faster than the text, so raise `open_elements` only for HTML of your own. The
+limits do not apply to trees, `raw()` and `Markup`. For a stream, raise
+`max_chars` of `sanitize_html_stream` as well.
 
 HTTP adapters (`HTMLResponse`, …) stay optional. Product delivery is ux-compose.
 

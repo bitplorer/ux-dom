@@ -88,6 +88,7 @@
    "tests/07_resilience/test_dom_method_shadowing.py",
    "tests/07_resilience/test_f18_directory_router_absent.py",
    "tests/07_resilience/test_foreign_content_raw_text.py",
+   "tests/07_resilience/test_html_limits.py",
    "tests/07_resilience/test_html_tree_construction.py",
    "tests/07_resilience/test_htmx_alpine_opt_in.py",
    "tests/07_resilience/test_jinja_and_string_nonce.py",

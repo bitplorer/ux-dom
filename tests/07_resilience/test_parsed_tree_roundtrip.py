@@ -8,6 +8,7 @@ from __future__ import annotations
 import html
 import importlib.util
 import random
+import sys
 from html.parser import HTMLParser
 
 import pytest
@@ -166,6 +167,7 @@ def test_plaintext_is_raw_only_where_the_tokenizer_reads_it_raw(
     # The module looks at the tokenizer once, on import: load a second copy.
     spec = importlib.util.spec_from_file_location("parse_html_copy", parse_html.__file__)
     module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, module)  # a dataclass looks it up
     spec.loader.exec_module(module)
     tree = module.tokenize_html(source, convert_charrefs=decoded)
     names = [node.name for node in tree.walk() if node.name]

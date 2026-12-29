@@ -27,6 +27,8 @@ from ux_dom.dom import defHTML, div, iframe, span
 from ux_dom.dom.src.parse_html import MAX_TREE_DEPTH, Tree, tokenize_html
 from ux_dom.response import sanitize_html, sanitize_html_stream
 
+pytestmark = pytest.mark.usefixtures("raised_html_limits")
+
 # Input -> sanitized output. Each output parses in Chromium to the DOM the
 # input parses to (``test_tree_construction_browser.py``).
 IMPLIED = [
