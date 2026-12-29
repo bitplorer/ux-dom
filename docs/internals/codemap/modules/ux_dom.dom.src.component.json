@@ -32,6 +32,7 @@
    "tests/01_core/test_extract_by_id.py",
    "tests/01_core/test_find_lazy_membership.py",
    "tests/01_core/test_full_mro_behaviour_integration.py",
+   "tests/01_core/test_group_attributes.py",
    "tests/01_core/test_input_value_regressions.py",
    "tests/01_core/test_membership_contract.py",
    "tests/01_core/test_membership_mro_boolean.py",

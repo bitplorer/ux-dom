@@ -460,6 +460,16 @@ class Fragment(Component):
         *,
         apply_unique: bool = True,
     ):
+        if isinstance(child, Component):
+            # A Component is not in the HTML itself: its tag gets the attributes, or each of its tags.
+            entry = getattr(child, "_entry", child)
+            if entry is not child:
+                return self._add_attrs_to_child(entry, apply_unique=apply_unique)
+            for inner in child.children:
+                if isinstance(inner, (extension.Tags, dom_tag)):
+                    self._add_attrs_to_child(inner, apply_unique=apply_unique)
+                    apply_unique = False
+            # No return: a nested group hands them on to children that it gets later.
         # here we are adding safe_attributes because we need a way to bypass
         # escaping of attribute values for
 
