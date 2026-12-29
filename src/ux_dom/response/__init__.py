@@ -26,7 +26,10 @@ See ``docs/internals/SYSTEM.md``.
 
 from ux_dom.response.sanitize import (
     MAX_BUFFER_CHARS,
+    HtmlLimits,
     HtmlStreamOverflow,
+    HtmlTooLarge,
+    configure_html_limits,
     sanitize_html,
     sanitize_html_stream,
 )
@@ -52,7 +55,10 @@ except ImportError:  # pragma: no cover
 __all__ = [
     "sanitize_html",
     "sanitize_html_stream",
+    "HtmlLimits",
     "HtmlStreamOverflow",
+    "HtmlTooLarge",
+    "configure_html_limits",
     "MAX_BUFFER_CHARS",
     "prepare_html_body",
     "to_html_bytes",

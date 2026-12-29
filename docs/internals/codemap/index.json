@@ -106,7 +106,7 @@
    "docs/reference/STACK.md: env `UX_CHANNEL_PATH`"
   ],
   "summary": {
-   "claims": 323,
+   "claims": 325,
    "docs": 76,
    "unresolved": 5
   }
@@ -820,12 +820,16 @@
    ],
    "purpose": "Sanitize HTML strings and bounded (sync or async) HTML chunk streams through the sanitizer.",
    "symbols": [
+    "ux_dom.dom.src.parse_html:HtmlLimits",
+    "ux_dom.dom.src.parse_html:HtmlTooLarge",
+    "ux_dom.dom.src.parse_html:configure_html_limits",
     "ux_dom.response.sanitize:HtmlStreamOverflow",
     "ux_dom.response.sanitize:sanitize_html",
     "ux_dom.response.sanitize:sanitize_html_stream"
    ],
    "tests": [
     "tests/06_browser/test_sanitized_stream_browser.py",
+    "tests/07_resilience/test_html_limits.py",
     "tests/07_resilience/test_sanitized_stream.py"
    ]
   },
