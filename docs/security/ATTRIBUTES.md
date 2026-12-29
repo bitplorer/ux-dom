@@ -303,7 +303,7 @@ the global, `aria-*` and `data-*` attributes only.
 except `data-hx-*` are kept on an allowed tag. Each tag also has its own
 extras (`a` gets `href` / `rel` / `target`, `img` gets `src` / `alt`, `td`
 gets `colspan`, …). Anything else is dropped, including every `on*` handler
-(`_onclick` included), every `hx-*` and `data-hx-*` attribute, and Alpine
+(any spelling of the name), every `hx-*` and `data-hx-*` attribute, and Alpine
 `x-*` / `@*` / `:*`. `srcdoc` is not an allowed attribute on a parsed tag.
 
 **URLs and style.** A URL attribute that stays on the allowlist (`href`,
@@ -325,9 +325,11 @@ before a body that starts with an LF, so a parse and a render round-trip
 (#127). CRLF and a lone CR become LF, as the browser's input stream makes
 them.
 
-**Attribute names** that are not `[a-z][a-z0-9_.:-]*` after the leading `_`
-is stripped (`data-a"b`, `aria-a'b`, a control character) are dropped, so
-untrusted input never reaches the renderer's `InvalidAttributeName`.
+**Attribute names** that are not `[a-z][a-z0-9_.:-]*` (`data-a"b`,
+`aria-a'b`, a control character, a leading `_`) are dropped, so untrusted input
+never reaches the renderer's `InvalidAttributeName`. A kept name is written as
+it was checked: the shorthands of the Python API (`class_`, `data_x`) do not
+apply to a name from a string.
 
 **Document mode** is a keyword the caller passes (`defHTML(s,
 document=True)`, `StringToHTML(s, document=True)`). The input never selects

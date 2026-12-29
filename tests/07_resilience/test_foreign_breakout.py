@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import sys
 from unittest import mock
 
 import pytest
@@ -196,3 +197,42 @@ def test_memo_does_not_outlive_a_render():
     root.children[0].children.pop()
     assert f"<![CDATA[{CSS}]]>" in _async(root, pretty=False)
     assert f"<![CDATA[{CSS}]]>" in root.__render__(pretty=True)
+
+
+def _nested(tags, n, inner):
+    for _ in range(n):
+        for tag in reversed(tags):
+            inner = tag(inner)
+    return inner
+
+
+@pytest.mark.parametrize(
+    "tags", [(svg, desc, p), (svg, desc, a), (math, mi, p), (svg, svg_title, a, span)]
+)
+def test_nested_early_closes_do_not_multiply_the_work(tags):
+    node = svg(_nested(tags, 7, style(CSS)), style(CSS))
+    calls = _count_start_tags(node, lambda x: x.__render__(pretty=False))
+    assert calls < 4 * _size(node)
+
+
+def _count_calls(run):
+    calls = []
+    sys.setprofile(lambda frame, event, arg: calls.append(event))
+    try:
+        run()
+    finally:
+        sys.setprofile(None)
+    return len(calls)
+
+
+def test_a_sibling_costs_the_same_at_any_depth():
+    def cost(depth, siblings):
+        inner = div(*[span() for _ in range(siblings)], style(CSS))
+        root = svg(desc(_nested((div,), depth, inner)))
+        assert root.children
+        return _count_calls(lambda: htmltags._parsed_namespace(inner.children[-1]))
+
+    def per_50_siblings(depth):
+        return cost(depth, 60) - cost(depth, 10)
+
+    assert per_50_siblings(200) < 2 * per_50_siblings(5)
