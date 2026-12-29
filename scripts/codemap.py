@@ -36,7 +36,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 SCHEMA = 2
 SCRIPT = Path(__file__).resolve()
 
@@ -55,6 +55,18 @@ SKIP_DIRS = {
 }
 # Constructors whose module-level result is reported as an ASGI app.
 ASGI_FACTORIES = {"FastAPI", "Starlette", "Litestar", "Quart"}
+# Decorators that add a route for one HTTP method.
+HTTP_VERBS = {"get", "post", "put", "patch", "delete", "head", "options"}
+# Calls that add a route, also when its path is not written as a literal.
+ROUTE_CALLS = {
+    "add_route",
+    "add_api_route",
+    "add_websocket_route",
+    "add_api_websocket_route",
+    "Route",
+    "APIRoute",
+    "WebSocketRoute",
+}
 CONFIG_KEYS = {
     "packages",
     "out_dir",
@@ -409,6 +421,18 @@ def _call_name(call: ast.Call, positional: bool = True) -> str:
     return ""
 
 
+def _path_text(node: ast.expr) -> str:
+    """A path argument as text; what is only known at run time stands in braces."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        return "".join(
+            _path_text(v) if isinstance(v, ast.Constant) else f"{{{ast.unparse(v.value)}}}"
+            for v in node.values
+        )
+    return f"{{{ast.unparse(node)}}}"
+
+
 def _signature(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> str:
     tparams = getattr(fn, "type_params", None)
     tp = f"[{', '.join(ast.unparse(t) for t in tparams)}]" if tparams else ""
@@ -468,6 +492,7 @@ class ModuleInfo:
         self.all_errors: list[str] = []  # unreadable ``__all__`` (file:line: why)
         self.symbols: dict[str, dict] = {}
         self.asgi: list[str] = []
+        self.routes: set[str] = set()  # ``POST /action``
         self.strings: set[str] = set()  # short string constants (env var names, ...)
         self.commands: set[str] = set()  # CLI subcommand names declared here
         # External usage: ``module:Name`` (or a bare ``module``) per name used.
@@ -482,6 +507,7 @@ class ModuleInfo:
         self._scan()
         self._scan_external_usage()
         self._scan_cli_and_strings()
+        self._scan_routes()
 
     def _where(self) -> str:
         if self.root and self.path.is_relative_to(self.root):
@@ -633,6 +659,52 @@ class ModuleInfo:
                 name = _call_name(n, positional=n.func.attr == "add_parser")
                 if name:
                     self.commands.add(name)
+
+    def _scan_routes(self) -> None:
+        """HTTP and WebSocket routes, by the shape of the call that adds one."""
+        decorators = {
+            id(d)
+            for n in ast.walk(self.tree)
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+            for d in n.decorator_list
+        }
+        for n in ast.walk(self.tree):
+            if not isinstance(n, ast.Call) or not n.args:
+                continue
+            called = getattr(n.func, "attr", None) or getattr(n.func, "id", "")
+            low = called.lower()
+            args = [_path_text(a) for a in n.args]
+            # A helper such as ``room_route`` counts when it gets a literal path.
+            path = next((a for a in args if re.match(r"(\{[^{}]*\})?/", a)), "")
+            if not path and (
+                called in ROUTE_CALLS
+                or (low == "mount" and any(k.arg == "name" for k in n.keywords))
+                or id(n) in decorators
+            ):
+                # Else the argument that is named like one, else the first.
+                path = next((a for a in args if re.search("path|route|url", a.lower())), args[0])
+            if not path:
+                continue
+            if low in HTTP_VERBS and id(n) in decorators:
+                method = called.upper()
+            elif low.endswith("socket") or "websocket" in low:
+                method = "WEBSOCKET"
+            elif low == "mount":
+                method = "MOUNT"
+            elif low.endswith("route"):
+                method = next(
+                    (
+                        "|".join(str(e.value) for e in k.value.elts)
+                        for k in n.keywords
+                        if k.arg == "methods"
+                        and isinstance(k.value, (ast.List, ast.Tuple, ast.Set))
+                        and all(isinstance(e, ast.Constant) for e in k.value.elts)
+                    ),
+                    "ROUTE",
+                )
+            else:
+                continue
+            self.routes.add(f"{method} {path}")
 
     def _bind_external(self, n: ast.Import | ast.ImportFrom) -> None:
         """Record the local names a foreign import binds, and count the site."""
@@ -1002,6 +1074,7 @@ class CodeMap:
             },
             "main_modules": sorted(m for m in self.mods if m.endswith(".__main__")),
             "asgi": sorted(a for i in self.info.values() for a in i.asgi),
+            "routes": {m: sorted(i.routes) for m, i in self.info.items() if i.routes},
         }
 
     def _check_ref(self, what: str, ref: str) -> None:

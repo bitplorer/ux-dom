@@ -424,6 +424,11 @@
   "main_modules": [
    "ux_dom.__main__"
   ],
+  "routes": {
+   "ux_dom.plugins.safe_static": [
+    "GET|HEAD {f.url}"
+   ]
+  },
   "scripts": {
    "uxdom": "ux_dom.cli:app"
   }
@@ -989,8 +994,8 @@
  },
  "generator": {
   "name": "codemap",
-  "sha256": "20e8940177082c0ab61c40f9d207efe2e23805714b7dc4a27daa906dd97337d0",
-  "version": "2.0.0"
+  "sha256": "5d53c80f324e262de0b1a0f4c56da8009d80db85227f9655a5aaeb70482b9acb",
+  "version": "2.1.0"
  },
  "layer_exceptions": [],
  "layer_graph": {
