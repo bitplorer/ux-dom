@@ -379,7 +379,7 @@ class dom_tag(object):
                 stack.extend(c for c in node if isinstance(c, dom_tag))
 
     def add(self, *args):
-        """Add child tags / strings / attr dicts. Public alias of :meth:`_add`.
+        """Add child tags / strings. Public alias of :meth:`_add`.
 
         Library internals (constructor args, ``with`` exit, ``+=``, Component
         delegation, document assembly) call :meth:`_add` directly, so a
@@ -481,8 +481,11 @@ class dom_tag(object):
                 obj._setdocument(self.document)
 
             elif isinstance(obj, dict):
-                for attr, value in obj.items():
-                    self._set_attribute(*self.clean_pair(attr, value))
+                # Data (a JSON body, a form) must never become attributes.
+                raise TypeError(
+                    "cannot add dict as a child; pass attributes as keywords: "
+                    "%s(**attributes)" % type(self).__name__
+                )
 
             elif hasattr(obj, "__iter__"):
                 if not isinstance(obj, type):

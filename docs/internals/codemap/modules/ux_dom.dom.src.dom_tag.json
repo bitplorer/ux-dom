@@ -386,7 +386,7 @@
       "signature": "(self, indent_level, indent_str, pretty, _seen=None)"
      },
      "add": {
-      "doc": "Add child tags / strings / attr dicts. Public alias of :meth:`_add`.",
+      "doc": "Add child tags / strings. Public alias of :meth:`_add`.",
       "kind": "function",
       "signature": "(self, *args)"
      },
