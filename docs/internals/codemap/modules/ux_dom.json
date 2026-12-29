@@ -34,6 +34,7 @@
    "tests/01_core/test_custom_elements_auth_complex.py",
    "tests/01_core/test_extract_by_id.py",
    "tests/01_core/test_full_mro_behaviour_integration.py",
+   "tests/01_core/test_group_attributes.py",
    "tests/01_core/test_host_path_coverage.py",
    "tests/01_core/test_input_value_regressions.py",
    "tests/01_core/test_membership_contract.py",

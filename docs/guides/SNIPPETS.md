@@ -117,7 +117,7 @@ html = document(div("ok")).__render__()
 
 <a id="dom-fragment"></a>
 
-Fragment is a transparent group. Unique attrs (id) apply only to the first child so you never emit duplicate ids.
+Fragment is a transparent group. Unique attrs (id) apply only to the first child so you never emit duplicate ids. A child that is a Component or a Fragment passes them to its own tags.
 
 ```python
 from ux_dom import Fragment

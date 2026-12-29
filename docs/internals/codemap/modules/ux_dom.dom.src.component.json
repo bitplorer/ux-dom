@@ -32,6 +32,7 @@
    "tests/01_core/test_extract_by_id.py",
    "tests/01_core/test_find_lazy_membership.py",
    "tests/01_core/test_full_mro_behaviour_integration.py",
+   "tests/01_core/test_group_attributes.py",
    "tests/01_core/test_input_value_regressions.py",
    "tests/01_core/test_membership_contract.py",
    "tests/01_core/test_membership_mro_boolean.py",
@@ -413,6 +414,12 @@
      }
     },
     "public": true
+   },
+   "_flat": {
+    "doc": "``args`` with every iterable that ``add()`` would read opened, once.",
+    "kind": "function",
+    "public": false,
+    "signature": "(args)"
    },
    "_markdown_converter": {
     "doc": "Resolve ``markdown=`` (when ``render`` does not take it) to a converter.",
