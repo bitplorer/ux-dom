@@ -6,7 +6,7 @@ import unittest
 
 from ux_dom.dom.src.dom_tag import dom_tag
 from ux_dom.dom.src.ext import StyleTags, Tags
-from ux_dom.dom import div
+from ux_dom.dom import button, div
 
 
 class TestAttrDialects(unittest.TestCase):
@@ -42,6 +42,21 @@ class TestAttrDialects(unittest.TestCase):
         self.assertEqual(Tags.clean_attribute("data_channel_action"), "data-channel-action")
         # CSS property names must NOT be rewritten on Tags
         self.assertEqual(Tags.clean_attribute("font_size"), "font_size")
+
+    def test_hx_on_names_the_event_that_htmx_hears(self):
+        """Tried in Chrome with htmx 2.0.4: `hx-on:after-request` never runs (#160)."""
+        for given, written in {
+            "hx_on_click": "hx-on:click",
+            "hx_on__after_request": "hx-on::after-request",
+            "data_hx_on__after_request": "data-hx-on::after-request",
+            "hx_on_htmx__after_request": "hx-on:htmx:after-request",
+            "hx_on_htmx_after_request": "hx-on:htmx-after-request",
+            "hx-on--after-request": "hx-on--after-request",
+            "hx-on::after-request": "hx-on::after-request",
+        }.items():
+            with self.subTest(given):
+                html = button("Go", **{given: "f()"}).__render__(pretty=False)
+                self.assertEqual(html, f'<button {written}="f()">Go</button>')
 
     def test_l2_style_tags_css_properties(self):
         self.assertEqual(StyleTags.clean_attribute("font_size"), "font-size")

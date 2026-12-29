@@ -50,6 +50,9 @@ class Toggle(AlpineComponent):
 
 **Python attrs:** `hx_get`, `hx_post`, `hx_target`, `hx_swap`, `hx_trigger`, `hx_on_*` → cleaned to HTMX dialect by `Tags.clean_attribute` (`ux_dom.dom.src.ext`).
 
+`hx_on_click` is `hx-on:click`. For an event of htmx itself write two underscores: `hx_on__after_request` is
+`hx-on::after-request`, htmx's short form of `htmx:after-request`.
+
 **Attributes only:** ux-dom ships no htmx script, request middleware or route helpers.
 Load htmx yourself and branch on the `HX-Request` header in your route; live
 transport is ux-channel.
