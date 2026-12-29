@@ -219,8 +219,15 @@ class TestLayouts(unittest.TestCase):
                     add_socket(app, "/rtc/ws", ws)
                     routes = [Route(f"{path}/action", ws, methods=("POST",))]
                     routes.append(WebSocketRoute(f"{path}{route}", ws))
-                    app.mount(path, health, name="static")
+                    app.mount(path, health)
+                    app.add_api_route(path="/keyword", endpoint=health, methods=["PUT"])
+                    add_route(app.router, path, health)
                     client.get("/not-a-route")
+                    client.websocket_connect("/not-a-route")
+
+                    @cache.get("not-a-route")
+                    def cached(): ...
+
                     hub.mount(app, router)
                 """,
             "alpha/none.py": "",
@@ -236,8 +243,10 @@ class TestLayouts(unittest.TestCase):
                     "GET|HEAD {path}",
                     "MOUNT {path}",
                     "POST {path}/action",
+                    "PUT /keyword",
                     "ROUTE /late",
                     "ROUTE /rooms/{room}",
+                    "ROUTE {path}",
                     "ROUTE {route}",
                     "WEBSOCKET /rtc/ws",
                     "WEBSOCKET {path}/ws",

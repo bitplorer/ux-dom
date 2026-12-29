@@ -669,29 +669,31 @@ class ModuleInfo:
             for d in n.decorator_list
         }
         for n in ast.walk(self.tree):
-            if not isinstance(n, ast.Call) or not n.args:
+            if not isinstance(n, ast.Call):
                 continue
             called = getattr(n.func, "attr", None) or getattr(n.func, "id", "")
             low = called.lower()
+            verb = low in HTTP_VERBS and id(n) in decorators
+            if not (verb or low == "mount" or low.endswith(("route", "socket"))):
+                continue
             args = [_path_text(a) for a in n.args]
+            args += [_path_text(k.value) for k in n.keywords if k.arg == "path"]
             # A helper such as ``room_route`` counts when it gets a literal path.
             path = next((a for a in args if re.match(r"(\{[^{}]*\})?/", a)), "")
-            if not path and (
-                called in ROUTE_CALLS
-                or (low == "mount" and any(k.arg == "name" for k in n.keywords))
-                or id(n) in decorators
-            ):
-                # Else the argument that is named like one, else the first.
-                path = next((a for a in args if re.search("path|route|url", a.lower())), args[0])
+            if not path and (called in ROUTE_CALLS or low == "mount" or id(n) in decorators):
+                # Else an argument that is named like one.
+                path = next((a for a in args if re.search(r"(path|route|url)\}$", a.lower())), "")
+            if not path and called in ROUTE_CALLS and args:
+                path = args[0]
             if not path:
                 continue
-            if low in HTTP_VERBS and id(n) in decorators:
+            if verb:
                 method = called.upper()
-            elif low.endswith("socket") or "websocket" in low:
-                method = "WEBSOCKET"
             elif low == "mount":
                 method = "MOUNT"
-            elif low.endswith("route"):
+            elif "socket" in low:
+                method = "WEBSOCKET"
+            else:
                 method = next(
                     (
                         "|".join(str(e.value) for e in k.value.elts)
@@ -702,8 +704,6 @@ class ModuleInfo:
                     ),
                     "ROUTE",
                 )
-            else:
-                continue
             self.routes.add(f"{method} {path}")
 
     def _bind_external(self, n: ast.Import | ast.ImportFrom) -> None:

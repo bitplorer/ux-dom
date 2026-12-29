@@ -101,7 +101,9 @@ HTTP verbs, `@x.websocket("/a")`, `x.add_route(…)` and its relatives, `Route(�
 `WebSocketRoute(…)`, `Mount(…)`, `x.mount("/a", …)`, and a helper whose name ends in
 `route` or `socket` when it gets a literal path. A part that is only known at
 run time stands in braces: `GET {path}/health`. `ROUTE` means that the call does not
-name its methods as literals. A path that a middleware compares by itself is not found.
+name its methods as literals. Not found: a path that a
+middleware compares by itself, and a computed path in a variable whose name does not
+end in `path`, `route` or `url` when a verb decorator or a mount gets it.
 
 ### Module fields
 
