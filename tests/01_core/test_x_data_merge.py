@@ -72,6 +72,7 @@ def test_one_alone_and_two_equal_ones_stay_as_written(merge, alone):
     assert _raw(merge(alone, alone)) == alone
     assert _raw(merge(None, alone)) == alone
     assert _raw(merge(alone, None)) == alone
+    assert _raw(merge("", alone)) == _raw(merge(alone, "")) == alone
 
 
 def test_each_child_keeps_its_own_data():

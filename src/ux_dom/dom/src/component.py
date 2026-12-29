@@ -424,7 +424,7 @@ def merge_x_data(owner, first, second):
     Each is a dict or a JSON object as text. Anything else (``dropdown()``, ``{ open: false }``)
     cannot be merged and raises, unless the other one is missing or the same.
     """
-    if second is None or first == second:
+    if second in (None, "") or first == second:
         return first
     both = []
     for data in (first, second):

@@ -26,7 +26,7 @@ Honest map of what ux-dom provides, how to use it, and how thoroughly it is test
 **Opt-in helpers:** `ux_dom.alpinejs` (`DataSet`, `dataset_*`) merge `x-data` / `@…` / `:…`
 attributes onto children. `import ux_dom` does not load it.
 
-Two `x-data` on one element (a `Fragment` or `DataSet` and its child) are merged if both are a dict or a
+Two `x-data` on one element (a `Fragment` or `DataSet` and its child tag) are merged if both are a dict or a
 JSON object. Anything else, such as `dropdown()`, cannot be merged and raises.
 
 ```python
