@@ -306,6 +306,11 @@ gets `colspan`, …). Anything else is dropped, including every `on*` handler
 (`_onclick` included), every `hx-*` and `data-hx-*` attribute, and Alpine
 `x-*` / `@*` / `:*`. `srcdoc` is not an allowed attribute on a parsed tag.
 
+**Channel controls.** `data-channel-*` names are dropped too: they make the
+browser call actions of the app, and a string has no say in that. Build a
+control or a live region as a tree (`button("Save", **attrs)`), or pass markup
+you wrote yourself as `raw()` / `Markup`.
+
 **URLs and style.** A URL attribute that stays on the allowlist (`href`,
 `src`, `action`, `formaction`, `srcset`, …) is dropped unless it passes the
 renderer's URL allow-list (step 2 above), so a kept URL renders as written and

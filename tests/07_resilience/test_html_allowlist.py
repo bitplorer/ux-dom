@@ -10,7 +10,9 @@ from __future__ import annotations
 from html.parser import HTMLParser
 
 import pytest
+from markupsafe import Markup
 
+from ux_dom.dom import div
 from ux_dom.dom.htmlelement import HTMLElement
 from ux_dom.dom.src.html_string import defHTML
 from ux_dom.dom.src.utils.dom_util import safe_attr_value
@@ -303,3 +305,14 @@ def test_srcdoc_and_to_fragment_share_the_sanitizer():
 def test_review_payload_is_inert(payload):
     out = _render(payload)
     assert _live_bits(out) == [], (payload, out)
+
+
+@pytest.mark.parametrize("tag", ["button", "form", "div", "svg", "x-card"])
+@pytest.mark.parametrize("name", ["action", "args", "cap", "id", "on", "any-new-name"])
+@pytest.mark.parametrize("document", [False, True])
+def test_channel_names_come_from_trees_only(tag, name, document):
+    written = f"<{tag} DATA-channel-{name}='v' data-a='1'>t</{tag}>"
+    (node,) = defHTML(written, document=document, allow_custom_elements=["x-*"])
+    assert node.attributes == {"data-a": "1"}
+    assert f'data-channel-{name}="v"' in str(div(**{f"data-channel-{name}": "v"}))
+    assert f"data-channel-{name}" in to_fragment(Markup(written.lower()))

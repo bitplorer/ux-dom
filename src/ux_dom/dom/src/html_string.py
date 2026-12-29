@@ -655,7 +655,8 @@ def _attr_kept(tag: str, key: str, value) -> bool:
         or kl in _TAG_ATTRS.get(tag, frozenset())
         or (tag in _SVG_TAGS and kl in _SVG_ATTRS)
         or kl.startswith("aria-")
-        or (kl.startswith("data-") and not kl.startswith("data-hx-"))
+        # ``data-hx-*`` and ``data-channel-*`` make the browser call the server.
+        or (kl.startswith("data-") and not kl.startswith(("data-hx-", "data-channel-")))
     )
     if not allowed:
         return False
