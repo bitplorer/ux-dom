@@ -445,6 +445,9 @@ class Tags(dom_tag, dom1core):
         )
         if attribute in {"http_equiv"} or special_prefix:
             attribute = attribute.replace("_", "-")
+            # For htmx `hx-on::x` is the event `htmx:x`, and `hx-on:x` another one.
+            if attribute.startswith(("hx-on--", "data-hx-on--")):
+                attribute = attribute.replace("on--", "on::", 1)
             attribute = attribute.replace("--", ":")
             attribute = attribute.replace("v-bind-", ":")
             attribute = attribute.replace("v-bind", "")
