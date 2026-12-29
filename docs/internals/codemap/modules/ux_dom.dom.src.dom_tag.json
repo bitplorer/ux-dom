@@ -188,6 +188,11 @@
       "kind": "function",
       "signature": "(self, item)"
      },
+     "__delitem__": {
+      "doc": "",
+      "kind": "function",
+      "signature": "(self, key)"
+     },
      "__enter__": {
       "doc": "Push construction frame (sync ``with``) — ContextVar stack.",
       "kind": "function",
@@ -197,6 +202,11 @@
       "doc": "Pop construction frame and adopt unused children.",
       "kind": "function",
       "signature": "(self, type, value, traceback)"
+     },
+     "__getattr__": {
+      "doc": "",
+      "kind": "function",
+      "signature": "(self, name)"
      },
      "__getitem__": {
       "doc": "Returns the stored value of the specified attribute or child",
@@ -242,6 +252,11 @@
       "doc": "",
       "kind": "function",
       "signature": "(self)"
+     },
+     "__setitem__": {
+      "doc": "``tag[\"data_x\"] = 1`` writes what ``div(data_x=1)`` writes; an integer replaces a child.",
+      "kind": "function",
+      "signature": "(self, key, value)"
      },
      "__str__": {
       "doc": "",

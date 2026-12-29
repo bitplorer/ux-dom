@@ -113,8 +113,6 @@ class MergeAlpineAttributes(Fragment):
 
         super()._set_attribute(key, value)
 
-    __setitem__ = _set_attribute
-
 
 class DataSet(MergeAlpineAttributes):
     """for setting data-* attributes in dom elements"""

@@ -337,7 +337,11 @@ class dom_tag(object):
                 "child tags and attributes, respectively."
             )
 
-    __setitem__ = _set_attribute
+    def __setitem__(self, key, value):
+        """``tag["data_x"] = 1`` writes what ``div(data_x=1)`` writes; an integer replaces a child."""
+        if isinstance(key, str):
+            key, value = self.clean_pair(key, value)
+        self._set_attribute(key, value)
 
     def _delete_attribute(self, key):
         with multi_tree_lock(self):
@@ -353,7 +357,8 @@ class dom_tag(object):
         else:
             del self.attributes[key]
 
-    __delitem__ = _delete_attribute
+    def __delitem__(self, key):
+        self._delete_attribute(self.clean_attribute(key) if isinstance(key, str) else key)
 
     def _setdocument(self, doc):
         """
@@ -676,17 +681,19 @@ class dom_tag(object):
                 raise IndexError('Child with index "%s" does not exist.' % key)
         elif isinstance(key, str):
             # Attributes are accessed using strings
-            try:
-                return object.__getattribute__(self, "attributes")[key]
-            except KeyError:
-                raise AttributeError('Attribute "%s" does not exist.' % key)
+            return self.__getattr__(self.clean_attribute(key))
         else:
             raise TypeError(
                 "Only integer and string types are valid for accessing "
                 "child tags and attributes, respectively."
             )
 
-    __getattr__ = __getitem__
+    def __getattr__(self, name):
+        # The name as it is: Python asks here for ``_entry`` or ``__html__`` too.
+        try:
+            return object.__getattribute__(self, "attributes")[name]
+        except KeyError:
+            raise AttributeError('Attribute "%s" does not exist.' % name)
 
     def _tagname(self):
         """The element name: an instance or class ``tagname``, else the class
@@ -1075,7 +1082,7 @@ def attr(*args, **kwargs):
     dicts = args + (kwargs,)
     for d in dicts:
         for attr, value in d.items():
-            c._set_attribute(*c.clean_pair(attr, value))
+            c[attr] = value
 
 
 # escape() is used in render
