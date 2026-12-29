@@ -205,7 +205,7 @@ class Component(extension.Tags):
             # Internal attach: a subclass method named ``add`` must not intercept init.
             Component._add(self, child)
 
-        self._entry = self if isinstance(child, (list, tuple)) else child
+        self._entry = child if isinstance(child, dom_tag) else self
 
         # we perform checks on the _entry "after" the dom initialization because .get method
         # looks into children
