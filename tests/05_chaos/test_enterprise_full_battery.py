@@ -50,14 +50,16 @@ class Multi(ReactiveComponent):
 
 
 class TestCriticalReactiveDesync(unittest.TestCase):
-    def test_failed_render_rolls_back_field_state(self):
-        """Failed re-render must not leave field values ahead of the DOM tree."""
+    def test_a_failing_render_raises_until_the_field_is_right(self):
         b = Boom(n=1)
         self.assertIn("1", b.__render__(pretty=False))
         b.n = 99
         with self.assertRaises(RuntimeError):
             b.__render__(pretty=False)
-        self.assertEqual(b.n, 1)
+        self.assertEqual(b.n, 99)
+        with self.assertRaises(RuntimeError):
+            b.__render__(pretty=False)
+        b.n = 1
         html = b.__render__(pretty=False)
         self.assertIn("1", html)
         self.assertNotIn("99", html)

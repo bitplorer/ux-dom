@@ -8,7 +8,7 @@ from __future__ import annotations
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
-from ux_dom import Document
+from ux_dom import Document, ReactiveComponent
 from ux_dom.dom import div, span
 from ux_dom.dom.htmlelement import (
     CustomElement,
@@ -137,6 +137,17 @@ class TestMultiInstanceStress(unittest.TestCase):
         html = str(doc(div(*hosts)))
         self.assertEqual(html.count('x-tagname="profile-badge"'), 1)
         self.assertEqual(html.count("<x-profile-badge"), 50)
+
+    def test_a_reactive_component_brings_its_definition_once(self):
+        class Shown(ReactiveComponent):
+            def render(self):
+                return div(ProfileBadge())
+
+        page = Document(head=[], body=[], ensure_csrf_token=False)(Shown())
+        for _ in range(2):
+            html = str(page)
+            self.assertEqual(html.count('x-tagname="profile-badge"'), 1)
+            self.assertEqual(html.count("<x-profile-badge"), 1)
 
     def test_parallel_definition_idempotent(self):
         def work(_):

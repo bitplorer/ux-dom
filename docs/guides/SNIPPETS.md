@@ -133,7 +133,7 @@ print(tree.__render__())
 
 <a id="dom-reactive"></a>
 
-render() runs before the old tree is cleared — an exception leaves the previous tree intact. This is still render, not MorphState.
+Every paint calls render() with the fields of that moment; the component keeps no tags. This is still render, not MorphState.
 
 ```python
 from dataclasses import dataclass

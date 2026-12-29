@@ -609,6 +609,14 @@ class dom_tag(object):
                 stack.pop()
                 continue
             attrs = stack[-1][1]
+            found_inside = None
+            if (
+                isinstance(child, dom_tag)
+                and id(child) not in expanded
+                and type(child)._find is not dom_tag._find
+            ):
+                # Called before the match: a ReactiveComponent gets its tags here.
+                found_inside = child._find(tag, **kwargs)
             for matched in self._match_nodes(child, tag, attrs):
                 if id(matched) not in seen:
                     seen.add(id(matched))
@@ -616,8 +624,8 @@ class dom_tag(object):
             if not isinstance(child, dom_tag) or id(child) in expanded:
                 continue
             expanded.add(id(child))
-            if type(child)._find is not dom_tag._find:
-                for found in child._find(tag, **kwargs):
+            if found_inside is not None:
+                for found in found_inside:
                     if id(found) not in seen:
                         seen.add(id(found))
                         yield found

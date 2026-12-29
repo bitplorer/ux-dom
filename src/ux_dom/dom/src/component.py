@@ -7,7 +7,7 @@
 
 * Component: render() returns a DOM tree; dataclass fields supported.
 * Fragment: invisible shell (render_tag=False); unique attrs applied once.
-* ReactiveComponent: field mutation re-renders; fail-closed rollback on error.
+* ReactiveComponent: keeps its fields only; render() runs at every paint.
 
 Concurrent mutate/serialize uses per-root locks via dom_tag paths.
 See docs/guides/COMPONENTS.md and docs/guides/REACTIVE.md.
@@ -17,11 +17,11 @@ from __future__ import annotations
 import inspect
 import json
 import warnings
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field, fields
 from functools import lru_cache
 from pathlib import Path
 from textwrap import dedent
-from typing import Iterable, List, Union
+from typing import Iterable, Iterator, List, Union
 
 from marko import convert as markdown
 
@@ -31,7 +31,6 @@ from ux_dom.dom.src.dom_tag import dom_tag
 from ux_dom.dom.src.html_string import defHTML
 from ux_dom.dom.src.utils.dom_util import raw
 from ux_dom.dom.src import ext as extension
-from ux_dom.utils.parameters import Parameters
 
 __all__ = ["Component", "ReactiveComponent", "Fragment", "MergeClassAttribute"]
 
@@ -153,7 +152,12 @@ class Component(extension.Tags):
 
     def __init__(self, *args, **kwargs):
         super(Component, self).__init__()
+        self._start(args, kwargs)
 
+    def _start(self, args, kwargs):
+        self._attach(self._content(args, kwargs))
+
+    def _content(self, args, kwargs):
         # Local converter only — never mutate module-global markdown.
         # markdown= goes to render() when render declares it; otherwise it is
         # the converter (callable / .convert / None), anything else raises.
@@ -190,6 +194,9 @@ class Component(extension.Tags):
 
         if isinstance(child, (list, tuple)) and len(child) == 1:
             child = child[0]
+        return child
+
+    def _attach(self, child):
         # commented and shifted __init__ below to the first line because then Fragment can
         # add *args and **kwargs on initialization inside render method
         # super(Component, self).__init__()
@@ -330,7 +337,8 @@ class Component(extension.Tags):
                 return self is other._entry
             return self is other
 
-    def _asdict(self, exclude=None) -> dict:
+    def to_dict(self, exclude=None) -> dict:
+        """The component's own fields and their values."""
         exclude = exclude or [
             "file_extension",
             "render_tag",
@@ -341,10 +349,11 @@ class Component(extension.Tags):
             "files_directory",
             "string_is_markdown",
         ]
-        return {key: value for key, value in asdict(self).items() if key not in exclude}
-
-    def to_dict(self, exclude=None) -> dict:
-        return self._asdict(exclude=exclude)
+        return {
+            f.name: getattr(self, f.name)
+            for f in fields(self)
+            if f.name not in exclude and hasattr(self, f.name)
+        }
 
     def render(self, *args, **kwargs) -> Union[dom_tag, extension.Tags, str]:  # noqa
         raise NotImplementedError(
@@ -428,6 +437,32 @@ def _flat(args):
             yield from _flat(arg)
 
 
+def _tags(nodes, seen=None):
+    """What ``nodes`` put into the HTML: tags, and each ``ReactiveComponent`` as itself."""
+    for node in nodes:
+        if not isinstance(node, (extension.Tags, dom_tag)):
+            continue
+        if not isinstance(node, Component) or isinstance(node, ReactiveComponent):
+            yield node
+            continue
+        seen = set() if seen is None else seen  # two groups can be in each other
+        if id(node) not in seen:
+            seen.add(id(node))
+            entry = getattr(node, "_entry", node)
+            yield from _tags(node.children if entry is node else [entry], seen)
+
+
+def _groups_around(node):
+    """Each ``Fragment`` around ``node``, nearest first, and whether its ``id`` is for ``node``."""
+    first, seen = True, set()  # two groups can be in each other
+    while isinstance(parent := node.parent, Component) and id(parent) not in seen:
+        seen.add(id(parent))
+        first = first and next((c for c in parent.children if isinstance(c, dom_tag)), node) is node
+        if isinstance(parent, Fragment):
+            yield parent, first
+        node = parent
+
+
 def merge_x_data(owner, first, second):
     """Both ``x-data`` as one dict; ``second`` wins a key.
 
@@ -470,16 +505,14 @@ class Fragment(Component):
         *,
         apply_unique: bool = True,
     ):
-        if isinstance(child, Component):
-            # A Component is not in the HTML itself: its tag gets the attributes, or each of its tags.
-            entry = getattr(child, "_entry", child)
-            if entry is not child:
-                return self._add_attrs_to_child(entry, apply_unique=apply_unique)
-            for inner in child.children:
-                if isinstance(inner, (extension.Tags, dom_tag)):
-                    self._add_attrs_to_child(inner, apply_unique=apply_unique)
-                    apply_unique = False
-            # No return: a nested group hands them on to children that it gets later.
+        # A Component is not in the HTML itself: its tag gets the attributes, or each of its tags.
+        for tag in _tags([child]):
+            # A ReactiveComponent asks for them at every paint.
+            if not isinstance(tag, ReactiveComponent):
+                self._add_attrs_to_tag(tag, apply_unique=apply_unique)
+            apply_unique = False
+
+    def _add_attrs_to_tag(self, child, *, apply_unique: bool):
         # here we are adding safe_attributes because we need a way to bypass
         # escaping of attribute values for
 
@@ -560,6 +593,8 @@ class Fragment(Component):
         for child in children:
             if isinstance(child, (extension.Tags, dom_tag)):
                 self._add_attrs_to_child(child, apply_unique=apply_unique)
+                for group, first in _groups_around(self):
+                    group._add_attrs_to_child(child, apply_unique=first and apply_unique)
                 if apply_unique:
                     object.__setattr__(self, "_ux_dom_frag_unique_applied", True)
                     apply_unique = False
@@ -606,11 +641,11 @@ class MergeClassAttribute(Fragment):
     __setitem__ = _set_attribute
 
 
-@dataclass(eq=False)
+@dataclass(eq=False, init=False)
 class ReactiveComponent(Component):
-    """Component that re-renders when field state changes.
+    """Component that calls ``render()`` at every paint, with its fields as they are then.
 
-    Intended usage (dataclass fields are the reactive state)::
+    Intended usage (dataclass fields are the state)::
 
         @dataclass(eq=False)
         class Counter(ReactiveComponent):
@@ -626,336 +661,76 @@ class ReactiveComponent(Component):
         c.increment()
         assert "2" in str(c)
 
-    Also supports the pattern that calls ``super().__init__`` from
-    a custom ``__post_init__``.
-
-    State is stored on ``_ux_dom_states`` via ``object.__setattr__`` so it never
-    goes through DOM ``__getitem__`` / attribute lookup (the old ``__states``
-    name-mangled path broke under dataclass ``__post_init__``).
-
-    Safety (0.1 hardening)
-    ----------------------
-    * ``render()`` runs **before** the old tree is cleared — exceptions leave
-      the previous tree intact.
-    * Multi-root renders (list/tuple) keep ``_entry is self`` (never a bare list).
-    * Re-entrancy during update is ignored (no recursive re-render storms).
-    * Parent slot is restored after re-render; single-root extra children are
-      preserved when possible.
+    It keeps its fields only, no content: there is nothing to compare, to put back after an
+    error, or to clean up. The tags of the last paint are there to be read. ``get()`` and ``in``
+    call ``render()`` as well.
     """
 
-    def __init__(self, *args, **kwargs):
-        # Constructor kwargs (attrs + field overrides) seed reactive state
-        object.__setattr__(self, "_ux_dom_states", dict(kwargs))
-        super(ReactiveComponent, self).__init__(*args, **kwargs)
-        self._snapshot_states()
+    _content_at_paint = True
 
     def __post_init__(self, *args, **kwargs):
-        """Dataclass hook: ensure render ran, then snapshot field state.
+        if getattr(self, "_entry", None) is None:
+            Component.__init__(self)
 
-        Subclasses that override ``__post_init__`` should call
-        ``super().__post_init__()`` *or* ``super().__init__(...)``.
-        """
-        # Tests may call super().__init__ from their own __post_init__;
-        # if _entry already exists we only refresh the snapshot.
-        if not hasattr(self, "_entry") or getattr(self, "_entry", None) is None:
-            try:
-                field_kwargs = self.to_dict()
-            except Exception:
-                field_kwargs = {}
-            # Prefer already-set _ux_dom_states (constructor path)
-            try:
-                seed = object.__getattribute__(self, "_ux_dom_states")
-            except AttributeError:
-                seed = {}
-            merged = {**seed, **field_kwargs}
-            object.__setattr__(self, "_ux_dom_states", merged)
-            Component.__init__(self, **merged)
-        self._snapshot_states()
+    def _start(self, args, kwargs):
+        self._entry = self
+        self._ux_dom_call = args, kwargs
+        self._arguments()
 
-    def _snapshot_states(self) -> None:
-        try:
-            current = self.to_dict()
-        except Exception:
-            current = {}
-        try:
-            prev = object.__getattribute__(self, "_ux_dom_states")
-        except AttributeError:
-            prev = {}
-        if not isinstance(prev, dict):
-            prev = {}
-        object.__setattr__(self, "_ux_dom_states", {**prev, **current})
-
-    def _get_states(self) -> dict:
-        try:
-            st = object.__getattribute__(self, "_ux_dom_states")
-        except AttributeError:
-            st = {}
-            object.__setattr__(self, "_ux_dom_states", st)
-        if not isinstance(st, dict):
-            st = {}
-            object.__setattr__(self, "_ux_dom_states", st)
-        return st
-
-    def _get_param(self, function, new_kwargs):
-        param = Parameters(function, in_single_kwargs=False)
-        _arg_dict, _kwarg_dict = param.parameters
-        var_arg_name = param.var_arg_name
-        arg_dict = {k: new_kwargs.get(k, v) for k, v in _arg_dict.items()}
-        kwargs = {k: new_kwargs.get(k, v) for k, v in _kwarg_dict.items()}
-        args = []
-        for arg_name in arg_dict:
-            arg_val = arg_dict[arg_name]
-            if (
-                param.default(arg_name) is param.empty
-                and arg_name not in new_kwargs
-                and not any([arg_val])
-            ):
-                raise ValueError(
-                    f"{arg_name} is a required parameter for {function.__name__}"
+    def _arguments(self):
+        """What ``render()`` gets now: the fields, or without fields what the component got."""
+        args, kwargs = self._ux_dom_call
+        if state := self.to_dict():
+            args, kwargs = (), {**kwargs, **state}
+        for name, value in (*enumerate(args), *kwargs.items()):
+            if isinstance(value, Iterator):
+                raise TypeError(
+                    f"{type(self).__name__}: {name} is a {type(value).__name__}, which can be read "
+                    "once, but render() runs at every paint. Make it a tuple or a list"
                 )
-            else:
-                if isinstance(arg_val, tuple) and arg_name == var_arg_name:
-                    args.extend(arg_val)
-                else:
-                    args.append(arg_val)
-        return args, kwargs
+        return args, dict(kwargs)
 
-    def _render_call(self, states: dict):
-        """Invoke ``render`` with resolved args/kwargs from state dict."""
-        args, kwargs = self._get_param(self.render, states)
-        if args and kwargs:
-            return self.render(*args, **kwargs)
+    def _build(self) -> None:
+        child = self._content(*self._arguments())
+        dom_tag._clear(self)
+        self._entry = self
+        self._attach(child)
+
+    # The next paint would be without what somebody adds or sets here.
+    def _add(self, *args):
         if args:
-            return self.render(*args)
-        if kwargs:
-            return self.render(**kwargs)
-        return self.render()
-
-    def _attach_render_result(self, elements) -> None:
-        """
-        Attach ``render()`` output the same way ``Component.__init__`` does.
-
-        Critical: multi-root (list/tuple) must set ``_entry = self``, never a bare
-        list — otherwise re-render and membership break (AttributeError on .add).
-        """
-        child = elements
-        if child is None:
-            raise ValueError(
-                f"{self.__class__.__name__} `render` method must return a value."
+            raise TypeError(
+                f"{type(self).__name__} calls render() at every paint, so it takes no children from "
+                "outside. Make them a field that render() puts into its tags"
             )
-        if isinstance(child, (list, tuple)) and len(child) == 1:
-            child = child[0]
-        if child is self:
-            self._entry = self
-            return
-        # Multi-root fragment: entry face is the component itself
-        if isinstance(child, (list, tuple)):
-            Component._add(self, child)
-            self._entry = self
-            return
-        Component._add(self, child)
-        self._entry = child
-
-    def _re_render(self, **states) -> extension.Tags:  # noqa
-        """
-        Rebuild tree from current state.
-
-        * Preserves parent slot index.
-        * Preserves children appended onto a single-root entry after first render.
-        * Renders **before** clearing so a failed ``render`` leaves the old tree.
-        * Never assigns a bare list to ``_entry``.
-        """
-        old_parent = self.parent
-        old_entry = getattr(self, "_entry", None)
-        old_self_children = list(getattr(self, "children", []) or [])
-        old_entry_children: list = []
-        single_root = (
-            old_entry is not None
-            and old_entry is not self
-            and not isinstance(old_entry, (list, tuple))
-        )
-        if single_root and old_entry is not None:
-            try:
-                old_entry_children = list(getattr(old_entry, "children", []) or [])
-            except Exception:
-                old_entry_children = []
-
-        index_of_entry = None
-        if old_parent is not None:
-            try:
-                index_of_entry = old_parent.children.index(self)
-            except ValueError:
-                index_of_entry = None
-
-        # Call render first — fail closed without destroying the previous tree
-        try:
-            elements = self._render_call(states)
-        except Exception:
-            raise
-
-        # Commit: replace tree
-        try:
-            self._clear()
-            if (
-                old_entry is not None
-                and old_entry is not self
-                and hasattr(self, "_entry")
-            ):
-                try:
-                    del self._entry
-                except Exception:
-                    pass
-            # clear again if del left residue
-            if getattr(self, "children", None):
-                self._clear()
-
-            self._attach_render_result(elements)
-
-            # Restore extras that were add()'d onto the previous single-root entry
-            # after its original render children (same semantics as before).
-            if (
-                single_root
-                and old_entry_children
-                and getattr(self, "_entry", None) is not None
-                and self._entry is not self
-            ):
-                try:
-                    new_entry_children = list(self._entry.children)
-                except Exception:
-                    new_entry_children = []
-                unadded = old_entry_children[len(new_entry_children) :]
-                if unadded:
-                    try:
-                        self._entry._add(unadded)
-                    except Exception:
-                        for node in unadded:
-                            try:
-                                self._entry._add(node)
-                            except Exception:
-                                pass
-
-            if old_parent is not None and index_of_entry is not None:
-                try:
-                    old_parent._set_attribute(index_of_entry, self)
-                except Exception:
-                    # best-effort re-parent
-                    try:
-                        if self not in getattr(old_parent, "children", []):
-                            old_parent._add(self)
-                    except Exception:
-                        pass
-
-            return getattr(self, "_entry", self)
-        except Exception:
-            # Rollback to previous tree so the component stays usable
-            try:
-                self._clear()
-                if hasattr(self, "_entry"):
-                    try:
-                        del self._entry
-                    except Exception:
-                        pass
-                if old_entry is self or (
-                    isinstance(old_self_children, list) and old_entry is None
-                ):
-                    # multi-root / self-entry: restore children
-                    self._entry = self
-                    for node in old_self_children:
-                        try:
-                            extension.Tags._add(self, node)
-                        except Exception:
-                            try:
-                                super(Component, self)._add(node)
-                            except Exception:
-                                pass
-                elif old_entry is not None and not isinstance(old_entry, (list, tuple)):
-                    try:
-                        extension.Tags._add(self, old_entry)
-                    except Exception:
-                        Component._add(self, old_entry)
-                    self._entry = old_entry
-                    if old_entry_children and not list(getattr(old_entry, "children", []) or []):
-                        for node in old_entry_children:
-                            try:
-                                old_entry._add(node)
-                            except Exception:
-                                pass
-                else:
-                    # last resort: re-attach any known children
-                    for node in old_self_children:
-                        try:
-                            extension.Tags._add(self, node)
-                        except Exception:
-                            pass
-                    self._entry = self if old_self_children else old_entry
-
-                if old_parent is not None and index_of_entry is not None:
-                    try:
-                        old_parent._set_attribute(index_of_entry, self)
-                    except Exception:
-                        pass
-            except Exception:
-                pass
-            raise
-
-    def _check_states_and_update(self) -> None:
-        """Re-render when dataclass field snapshot differs from last commit.
-
-        On ``render`` failure the previous tree is kept **and** ``_ux_dom_states``
-        is rolled back so field values stay consistent with what is displayed.
-
-        Uses the shared per-tree ``RLock`` (see ``ux_dom.dom.src.concurrency``)
-        so concurrent mutation, re-render, and serialize on the same tree never
-        tear state. Re-entrant for nested clear/add; updating flag blocks storms.
-        """
-        # Same tree lock as DOM mutation/serialize — one lock domain, no deadlock
-        # with clear/add during re-render (RLock re-entrant).
-        with multi_tree_lock(self):
-            self._check_states_and_update_locked()
-
-    def _check_states_and_update_locked(self) -> None:
-        # Re-entrancy guard: nested set_attribute / render must not recurse
-        if getattr(self, "_ux_dom_reactive_updating", False):
-            return
-        try:
-            current_states = self.to_dict()
-        except Exception:
-            current_states = {}
-        original_states = dict(self._get_states())
-
-        merged = original_states | current_states
-        if merged == original_states:
-            # Still refresh snapshot identity for deep-copied values from asdict
-            object.__setattr__(self, "_ux_dom_states", merged)
-            return
-
-        object.__setattr__(self, "_ux_dom_reactive_updating", True)
-        try:
-            object.__setattr__(self, "_ux_dom_states", merged)
-            try:
-                self._re_render(**merged)
-            except Exception:
-                # Roll state back to last successful commit (tree already restored
-                # inside _re_render). Without this, b.n stays at the failed value
-                # while the DOM still shows the previous tree — a silent desync.
-                object.__setattr__(self, "_ux_dom_states", dict(original_states))
-                # Also restore dataclass field attributes to match rolled-back state
-                for key, val in original_states.items():
-                    try:
-                        if key in getattr(self, "__dataclass_fields__", {}):
-                            object.__setattr__(self, key, val)
-                    except Exception:
-                        pass
-                raise
-        finally:
-            object.__setattr__(self, "_ux_dom_reactive_updating", False)
 
     def _set_attribute(self, key, value):
-        # DOM attribute writes should not silently skip pending field re-renders
-        self._check_states_and_update()
-        super()._set_attribute(key=key, value=value)
+        raise TypeError(
+            f"{type(self).__name__} calls render() at every paint, so {key!r} cannot be set or deleted "
+            f"on it. Write {type(self).__name__} into a Fragment with this attribute, or make it a field"
+        )
 
     __setitem__ = _set_attribute
+
+    def _delete_attribute(self, key):
+        self._set_attribute(key, None)
+
+    __delitem__ = _delete_attribute
+
+    def _find(self, tag=None, **kwargs):
+        with multi_tree_lock(self):
+            self._build()
+        return super()._find(tag, **kwargs)
+
+    def __contains__(self, item):
+        with multi_tree_lock(self):
+            self._build()
+        return super().__contains__(item)
+
+    def _matches(self, *args, **kwargs):
+        with multi_tree_lock(self):
+            self._build()
+        return super()._matches(*args, **kwargs)
 
     def _render(
         self,
@@ -965,5 +740,25 @@ class ReactiveComponent(Component):
         pretty=True,
         _seen=None,
     ):
-        self._check_states_and_update()
-        return super()._render(sb, indent_level, indent_str, pretty, _seen=_seen)
+        with multi_tree_lock(self):
+            self._build()
+            own = [
+                (tag, name, value)
+                for tag in _tags(self.children)
+                if not isinstance(tag, ReactiveComponent)
+                for name in ("attributes", "safe_attributes")
+                if (value := getattr(tag, name, None)) is not None  # text has no safe ones
+            ]
+            try:
+                # For this paint only: render() may return the same tag again.
+                for tag, name, value in own:
+                    setattr(tag, name, dict(value))
+                for group, first in _groups_around(self):
+                    for child in self.children:
+                        if isinstance(child, dom_tag):
+                            group._add_attrs_to_child(child, apply_unique=first)
+                            first = False
+                return super()._render(sb, indent_level, indent_str, pretty, _seen=_seen)
+            finally:
+                for tag, name, value in own:
+                    setattr(tag, name, value)

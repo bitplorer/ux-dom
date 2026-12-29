@@ -69,9 +69,7 @@ class TestCartAddRegression(unittest.TestCase):
             def add(self, *a):
                 raise AssertionError("user add must not be used for attach")
 
-        with Counter(n=1) as k:
-            span("tail")
-        self.assertIn("<span>tail</span>", k.__render__(pretty=False))
+        self.assertIn("n=1", Counter(n=1).__render__(pretty=False))
 
     def test_classmethod_add_does_not_swallow_with_children(self):
         # #49 review lock: once Component.__getattribute__ was removed, a

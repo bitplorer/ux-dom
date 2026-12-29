@@ -8,9 +8,7 @@
   "features": [],
   "imported_by": {
    "function_level": [],
-   "module_level": [
-    "ux_dom.dom.src.component"
-   ],
+   "module_level": [],
    "type_checking": []
   },
   "imports_external": {

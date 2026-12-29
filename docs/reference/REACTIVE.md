@@ -3,8 +3,8 @@
 > **Diátaxis:** reference · **Canonical:** `docs/reference/REACTIVE.md` · **Layer:** ux-dom  
 > Map: [INDEX.md](../INDEX.md).
 
-Server-side **stateful** component: when dataclass fields change, the next
-render (or `str()`) re-runs `render()` with updated state.
+Server-side component that keeps its **fields** and no content: every paint calls `render()` with the
+fields as they are then.
 
 ## Natural API (preferred)
 
@@ -30,52 +30,39 @@ assert "1" in str(c)
 
 ## Rules
 
-1. Declare reactive fields as **dataclass fields**.
-2. Mirror them as **`render` parameters** (same names).
-3. Mutate fields on the instance; serialize / `str()` triggers re-render.
-4. Do **not** name methods `add` if you need `Component.add` for children —
-   use `increment` / `bump` / etc.
+1. Declare the state as **dataclass fields**, and mirror them as **`render` parameters** (same names).
+   `render()` gets the values themselves, not copies.
+2. Change the fields. The next paint (`str()`, `__render__`, a stream) shows them.
+3. **Children and attributes from outside are refused** with a `TypeError`: `add()`, `+=`, a `with`
+   block, `component["class"] = …`. The next paint would be without them. Make children a field that
+   `render()` puts into its tags. For attributes write the component into a `Fragment` with these
+   attributes, or make them a field.
+4. **A value that can be read only once is refused** (a generator, an iterator, an open file): the
+   second paint would be empty. Make it a tuple or a list.
+5. `render()` builds its tags anew. It may return a tag that you keep; but a tag that you keep and
+   put into a `Fragment` with attributes *inside* `render()` gets them again at every paint.
+6. One instance is one state. Whoever paints it next sees its last values, so make one per visitor.
 
-## Alternate pattern (``super().__init__``)
+## When something fails
 
-```python
-@dataclass(eq=False)
-class StateElement(ReactiveComponent):
-    a: int
-    def __post_init__(self):
-        super().__init__(a=self.a)
-    def render(self, a):
-        return p(a=a)
-```
+If `render()` raises, or the `x-data` of a group cannot be merged with it, the paint raises, and the
+next one raises again until the fields are right. Fields are not set back. Nothing else needs repair,
+because nothing was kept.
 
-Prefer the natural API without a custom `__post_init__`.
+A missing argument of `render()` also raises at the paint, not when the component is made.
 
-## Internals
+## Reading it
 
-- State snapshot: `_ux_dom_states` (not DOM attributes).
-- Re-render preserves parent slot and extra children appended after the root.
-- Avoid deep graphs of ReactiveComponent embedding Document (historical
-  `to_dict` / deepcopy recursion).
+`get()`, `in` and `matches()` call `render()` first, so they see the fields as they are now. `children`
+and `component["id"]` show the last paint; before the first one there is nothing. A change to a tag
+that you got this way is not in the next paint.
 
-See also [COMPONENTS.md](COMPONENTS.md).
+## In a group
 
-## Fail-closed re-render (0.1 hardening)
+The attributes of a `Fragment` or `DataSet` around the component are given to its tags at each paint,
+by the rules for a tag. In another group it gets the attributes of that one only.
 
-1. **`render()` runs before the old tree is cleared.** If `render` raises, the
-   previous DOM tree and parent slot remain usable.
-2. **Multi-root** (`return [a, b]`) always uses `_entry is self` — never a bare
-   list (that used to break on the next update with `list has no attribute add`).
-3. **Re-entrancy:** nested updates during an in-flight re-render are ignored
-   (prevents storm loops from `_set_attribute` / render hooks).
-4. **Extras:** children appended onto a single-root entry after first paint are
-   preserved across re-renders when possible.
-5. **XSS:** field values still go through normal tag escaping — never treat
-   ReactiveComponent as an HTML-trust boundary bypass.
+Field values go through normal escaping: the component does not make HTML from a visitor safe.
 
-## Concurrency
-
-Concurrent mutations of one instance are **best-effort** (no full lock). Prefer
-one writer per instance; the suite load-tests for crashes, not sequential
-consistency under races.
-
-See tests: `tests/01_core/test_reactive_component.py`, `tests/01_core/test_reactive_stress_chaos.py`.
+Tests: `tests/01_core/test_reactive_component.py`, `tests/01_core/test_reactive_old_content.py`,
+`tests/01_core/test_reactive_stress_chaos.py`. See also [COMPONENTS.md](COMPONENTS.md).

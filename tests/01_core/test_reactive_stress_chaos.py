@@ -98,21 +98,18 @@ class TestReactiveMultiRoot(unittest.TestCase):
 
 
 class TestReactiveFailClosed(unittest.TestCase):
-    def test_render_exception_keeps_previous_tree(self):
+    def test_a_failing_render_raises_until_the_field_is_right(self):
         b = Boom(n=1)
         html_before = b.__render__(pretty=False)
         self.assertIn(">1<", html_before)
         b.n = 99
         with self.assertRaises(RuntimeError):
             b.__render__(pretty=False)
-        self.assertIsNotNone(getattr(b, "_entry", None))
-        # state must roll back with the tree (no silent desync)
-        self.assertEqual(b.n, 1)
-        try:
-            html_after = b.__render__(pretty=False)
-        except Exception as e:
-            self.fail("component unusable after failed render: %r" % (e,))
-        self.assertIn(">1<", html_after)
+        self.assertEqual(b.n, 99)
+        with self.assertRaises(RuntimeError):
+            b.__render__(pretty=False)
+        b.n = 1
+        self.assertIn(">1<", b.__render__(pretty=False))
 
     def test_render_exception_parent_preserved(self):
         b = Boom(n=0)
@@ -182,14 +179,6 @@ class TestReactiveParentAndExtras(unittest.TestCase):
             root.__render__(pretty=False)
         self.assertIs(c.parent, root)
         self.assertIn(">99<", root.__render__(pretty=False))
-
-    def test_extra_child_on_entry_preserved(self):
-        c = Counter(count=1)
-        c._entry.add(span("extra", id="ex"))
-        c.count = 2
-        html = c.__render__(pretty=False)
-        self.assertIn(">2<", html)
-        self.assertIn('id="ex"', html)
 
 
 class TestReactiveNested(unittest.TestCase):
@@ -287,15 +276,6 @@ class TestReactiveReentrancyAndEdges(unittest.TestCase):
         c.count = 5
         self.assertIn("5", str(c))
         self.assertIn("5", c.__render__(pretty=False))
-
-    def test_set_attribute_does_not_drop_state(self):
-        c = Counter(count=2)
-        c._set_attribute("class", "x")
-        html = c.__render__(pretty=False)
-        self.assertIn("2", html)
-        c.count = 8
-        html = c.__render__(pretty=False)
-        self.assertIn("8", html)
 
 
 class TestReactiveChaosStorm(unittest.TestCase):

@@ -192,8 +192,8 @@ def _scan(node, memo: dict, context: str | None) -> tuple[int, int, bool]:
     wrapper or a Jinja tag with children (``{% if %}``) takes their max.
     ``moved`` means the parser takes the node's tail out of it, so the tail
     lands next to its siblings: it renders flat and counts as inline. A
-    ``lazy`` is unknown until it renders, so it counts as inline and as any
-    descendant. The walk is post-order on an explicit stack (#125).
+    ``lazy`` or a ``ReactiveComponent`` is unknown until it renders, so it counts
+    as inline and as any descendant. The walk is post-order on an explicit stack (#125).
     """
     done = _scan_leaf(node, memo)
     if done is not None:
@@ -223,7 +223,7 @@ def _scan_leaf(node, memo: dict) -> tuple[int, int, bool] | None:
         return (_INLINE if node else _EMPTY), 0, False
     if isinstance(node, dom_text):
         return (_INLINE if node.text else _EMPTY), 0, False
-    if not isinstance(node, Tags):
+    if not isinstance(node, Tags) or node._content_at_paint:
         return _INLINE, _ALL_BITS, False
     hit = memo.get(id(node))
     return None if hit is None else hit[1]
@@ -364,6 +364,7 @@ class Tags(dom_tag, dom1core):
     self_dedent = False
     child_dedent = False
     render_tag = True
+    _content_at_paint = False  # True: ``children`` are those of the last paint
     new_line = "\n"
     SELF_DEDENT = "self_dedent"
     CHILD_DEDENT = "child_dedent"
@@ -896,8 +897,8 @@ class Tags(dom_tag, dom1core):
     def _walk_steps(self, indent_level, indent_str, pretty, _seen):
         """One node's compact tokens; a child tag is yielded as
         ``(child, indent_level)`` for ``_walk_render_tokens`` to expand."""
-        # Overridden hooks (StyleTags dialects, ReactiveComponent's pre-serialize
-        # refresh) only run inside ``_render``.
+        # Overridden hooks (StyleTags dialects, ReactiveComponent's
+        # render()) only run inside ``_render``.
         cls = type(self)
         delegate = _walker_delegates.get(cls)
         if delegate is None:

@@ -24,6 +24,7 @@
    "tests/01_core/test_full_mro_behaviour_integration.py",
    "tests/01_core/test_host_path_coverage.py",
    "tests/01_core/test_pretty_stream.py",
+   "tests/01_core/test_reactive_old_content.py",
    "tests/01_core/test_regression_guards.py",
    "tests/01_core/test_render_phases.py",
    "tests/01_core/test_ux_dom.py",

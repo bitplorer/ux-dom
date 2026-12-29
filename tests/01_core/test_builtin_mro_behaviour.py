@@ -209,10 +209,9 @@ class TestComponentBuiltinBehaviour(unittest.TestCase):
     def test_reactive_inherits_contract(self):
         r = Ctr(n=1)
         self.assertTrue(bool(r))
+        self.assertIn("ctr", r.__render__(pretty=False))
         self.assertTrue(r == r._entry)
         self.assertNotEqual(hash(r), hash(r._entry))
-        r["data-x"] = "x"
-        self.assertIn("ctr", r.__render__(pretty=False))
 
     def test_fragment_and_document(self):
         f = Fragment(div("a"), span("b"))
