@@ -2,6 +2,7 @@
  "ux_dom.alpinejs.dataset": {
   "consumers": [
    "tests/01_core/test_alpine_dataset_merge.py",
+   "tests/01_core/test_attribute_name_every_way.py",
    "tests/01_core/test_group_attributes.py",
    "tests/01_core/test_reactive_old_content.py",
    "tests/01_core/test_ux_dom.py",
