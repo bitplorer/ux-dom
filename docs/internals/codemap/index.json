@@ -67,9 +67,9 @@
    "port_candidates": []
   },
   "ux-channel": {
-   "distinct_names": 3,
+   "distinct_names": 1,
    "hard_coupling": [],
-   "import_sites": 4,
+   "import_sites": 2,
    "importing_modules": [
     "ux_dom.cli.doctor",
     "ux_dom.ui.channel_bridge"
@@ -187,9 +187,7 @@
      "ux_channel"
     ],
     "names": [
-     "ux_channel",
-     "ux_channel.components.primitive:region_attrs",
-     "ux_channel.html:action_attrs"
+     "ux_channel"
     ]
    },
    "ux-valio": {
@@ -456,9 +454,7 @@
    "typer:echo"
   ],
   "ux-channel": [
-   "ux_channel",
-   "ux_channel.components.primitive:region_attrs",
-   "ux_channel.html:action_attrs"
+   "ux_channel"
   ],
   "ux-valio": [
    "ux_valio:EnumValidator",
