@@ -15,7 +15,7 @@ from ux_dom.dom.htmlelement import HTMLElement
 from ux_dom.dom.src.dom_tag import dom_tag
 from ux_dom.dom.src.html_string import defHTML
 from ux_dom.dom.src.jinjatags import For, Var, render_jinja
-from ux_dom.dom.src.utils import dom_text
+from ux_dom.dom.src.utils import dom_text, raw
 from ux_dom.dom.src.utils.dom_util import lazy
 from ux_dom.plugins.csp import reset_nonce, set_nonce, stamp_nonce, stamp_tree
 from ux_dom.response.serialize import prepare_html_body, to_html_bytes
@@ -230,6 +230,28 @@ def test_a_nested_css_rule_is_written_once():
         pass
 
     assert "'{a}'" in str(render_jinja(style(spin(to={"content": "'{a}'"}))))
+
+
+@pytest.mark.parametrize(
+    "data", ["% print(7*7) %", "%print(7*7)", "# x #", "% set a=1 %}{{a", "{x", "}x", "x}", "{{x}}", "%", "#", "%%"]
+)
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda d: style(box(d)),
+        lambda d: style(box(dom_text(d))),
+        lambda d: style(box(lazy(lambda: d))),
+        lambda d: style(box(d, color="red")),
+        lambda d: box(d),
+        lambda d: div(raw("{"), d, raw("}")),
+        lambda d: div(raw("{"), d, d, raw("}")),
+    ],
+)
+@pytest.mark.parametrize("pretty", [True, False])
+def test_data_beside_a_brace_of_the_template_stays_data(data, make, pretty, monkeypatch):
+    render = dom_tag.__render__
+    monkeypatch.setattr(dom_tag, "__render__", lambda self, *a, **k: render(self, pretty=pretty))
+    assert data in html.unescape(str(render_jinja(make(data))))
 
 
 def test_css_of_a_string_keeps_its_braces():

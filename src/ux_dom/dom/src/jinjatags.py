@@ -209,6 +209,7 @@ _ENV = SandboxedEnvironment(autoescape=True, lstrip_blocks=True, trim_blocks=Tru
 # U+E000/U+E001/U+E002 already in the data are escaped first: the final swap
 # must not rewrite user text or context values into &#123;/&#125;.
 _LBRACE, _RBRACE, _ESC = "\ue000", "\ue001", "\ue002"
+_EDGE = _ESC + "3"  # keeps data apart from a brace beside it; ``_finish`` drops it
 
 
 def _protect(text):
@@ -222,9 +223,13 @@ def _protect(text):
 def _export(text, live, raw_text):
     """Text of the tree for Jinja: only ``live`` text keeps its braces."""
     text = _protect(text)
-    if raw_text and not live:
+    if live:
+        return text
+    # A brace of the template (a CSS rule's own) must not form a tag with data.
+    text = re.sub(r"\A(?=[%#{}])|(?<=[%#])\Z", _EDGE, text)
+    if raw_text:
         return re.sub("[{}]", r"{{'\g<0>'}}", text)
-    return text if live else text.replace("{", _LBRACE).replace("}", _RBRACE)
+    return text.replace("{", _LBRACE).replace("}", _RBRACE)
 
 
 def _finish(text):
@@ -233,6 +238,7 @@ def _finish(text):
         .replace(_RBRACE, "&#125;")
         .replace(_ESC + "1", _LBRACE)
         .replace(_ESC + "2", _RBRACE)
+        .replace(_EDGE, "")
         .replace(_ESC + "0", _ESC)
     )
 
