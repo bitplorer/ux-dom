@@ -13,7 +13,6 @@
   },
   "MarkupSafe": {
    "hard_coupling": [],
-   "import_sites": 2,
    "importing_modules": [
     "ux_dom.dom.src.ext",
     "ux_dom.dom.src.jinjatags"
