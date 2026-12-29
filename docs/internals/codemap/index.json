@@ -16,9 +16,10 @@
   "MarkupSafe": {
    "distinct_names": 1,
    "hard_coupling": [],
-   "import_sites": 1,
+   "import_sites": 2,
    "importing_modules": [
-    "ux_dom.dom.src.ext"
+    "ux_dom.dom.src.ext",
+    "ux_dom.dom.src.jinjatags"
    ],
    "port_candidates": []
   },

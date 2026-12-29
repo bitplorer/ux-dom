@@ -31,6 +31,7 @@
    "tests/07_resilience/test_py2_residue_absent.py",
    "tests/07_resilience/test_raw_string_sinks.py",
    "tests/07_resilience/test_svg_animation_urls.py",
+   "tests/07_resilience/test_template_urls.py",
    "tests/07_resilience/test_true_false_attributes.py",
    "tests/07_resilience/test_xhtml_mode_absent.py"
   ],
@@ -116,6 +117,12 @@
     "kind": "function",
     "public": false,
     "signature": "(text)"
+   },
+   "_export_attr": {
+    "doc": "``make(value)`` for an attribute. A template value of a checked attribute",
+    "kind": "function",
+    "public": false,
+    "signature": "(attribute, value, tag, make)"
    },
    "_export_text": {
     "decorators": [
