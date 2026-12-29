@@ -29,7 +29,13 @@ from jinja2.utils import htmlsafe_json_dumps
 from markupsafe import Markup
 
 from ux_dom.dom.src.dom1core import dom1core
-from ux_dom.dom.src.dom_tag import _NAMESPACE_MEMO, _export_value, _for_export, dom_tag
+from ux_dom.dom.src.dom_tag import (
+    _NAMESPACE_MEMO,
+    _export_attr,
+    _export_value,
+    _for_export,
+    dom_tag,
+)
 from ux_dom.dom.src.utils.dom_util import (
     dom_text,
     escape,
@@ -498,7 +504,8 @@ class Tags(dom_tag, dom1core):
                         return escape(str(value), True)
                     return escape_attr_minimal(value)
 
-                yield ' %s="%s"' % (shown, _export_value(value, attr_text))
+                text = _export_attr(attribute, value, name, attr_text)
+                yield ' %s="%s"' % (shown, text)
             else:
                 # The JSON text is what the browser reads (SMIL splits it on
                 # ``;``), so the URL check runs on it, not on the object (#86).
@@ -608,7 +615,8 @@ class Tags(dom_tag, dom1core):
                     # would walk to the root again for every text (#125).
                     child = "".join(child._render([]))
                 else:
-                    child = _for_export(child)
+                    raw_text = getattr(type(self), "raw_text", None) is not None
+                    child = _for_export(child, raw_text=raw_text)
 
                 if child or any(child):
                     if pretty:

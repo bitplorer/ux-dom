@@ -10,10 +10,14 @@ Delimiter spacing is intentional; see tests for exact contracts.
 """
 
 import re
+from functools import partial
+from html import unescape
 
 from jinja2.sandbox import SandboxedEnvironment
+from markupsafe import Markup
 
 from ux_dom.dom.src.dom_tag import _export_text, dom_tag
+from ux_dom.dom.src.utils.dom_util import TEMPLATE_FILTERS, escape, safe_attr_value
 from ux_dom.dom.src import ext as extension
 
 __all__ = [
@@ -241,6 +245,17 @@ def _finish(text):
         .replace(_EDGE, "")
         .replace(_ESC + "0", _ESC)
     )
+
+
+def _checked_attr(attribute, tag, text):
+    """What a template wrote into ``attribute``, with the check of a plain value."""
+    value = safe_attr_value(attribute, unescape(_finish(str(text))), tag)
+    return Markup(_export(escape(str(value), True), live=False, raw_text=False))
+
+
+_ENV.filters.update(
+    {name: partial(_checked_attr, *args) for name, args in TEMPLATE_FILTERS.items()}
+)
 
 
 def _protect_context(value):
