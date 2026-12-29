@@ -36,6 +36,7 @@
    "standalone/sse_app/app.py",
    "tests/01_core/test_async_render_parity.py",
    "tests/01_core/test_attr_dialects.py",
+   "tests/01_core/test_attribute_name_every_way.py",
    "tests/01_core/test_builtin_mro_behaviour.py",
    "tests/01_core/test_component_capabilities.py",
    "tests/01_core/test_concurrency_patterns.py",

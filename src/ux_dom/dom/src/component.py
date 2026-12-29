@@ -228,19 +228,15 @@ class Component(extension.Tags):
 
     def _set_attribute(self, key, value):
         if not self.render_tag and hasattr(self, "_entry") and self._entry is not self:
-            self._entry._set_attribute(key, value)
+            self._entry[key] = value  # an svg root has other names
         else:
             super(Component, self)._set_attribute(key, value)
 
-    __setitem__ = _set_attribute
-
     def _delete_attribute(self, key):
         if not self.render_tag and hasattr(self, "_entry") and self._entry is not self:
-            self._entry._delete_attribute(key)
+            del self._entry[key]
         else:
             super(Component, self)._delete_attribute(key)
-
-    __delitem__ = _delete_attribute
 
     def _find(self, tag=None, **kwargs):
         """Search this Component: match self + ``_entry``, then descendants.
@@ -274,21 +270,21 @@ class Component(extension.Tags):
         """Own class/instance existence + subtree (see ``dom_tag``)."""
         return super().__contains__(item)
 
+    def _root(self):
+        """The tag that holds the attributes; before ``render()`` and in a group, the component."""
+        try:
+            entry = object.__getattribute__(self, "_entry")
+        except AttributeError:
+            return self
+        return self if self.render_tag or not entry else entry
+
     def __getitem__(self, key):
-        if not self.render_tag:
-            entry = None
-            try:
-                entry: Union[dom_tag, extension.Tags] = object.__getattribute__(
-                    self, "_entry"
-                )
-            except AttributeError:
-                pass
-            if entry and entry is not self:
-                return entry.__getitem__(key)
+        root = self._root()
+        return super().__getitem__(key) if root is self else root[key]
 
-        return super(Component, self).__getitem__(key)
-
-    __getattr__ = __getitem__
+    def __getattr__(self, name):
+        root = self._root()
+        return super().__getattr__(name) if root is self else root.__getattr__(name)
 
     def _clear(self):
         if not self.render_tag and hasattr(self, "_entry") and self._entry is not self:
@@ -637,8 +633,6 @@ class MergeClassAttribute(Fragment):
             key, value = self._merge_class_attr(key, value)
 
         super()._set_attribute(key, value)
-
-    __setitem__ = _set_attribute
 
 
 @dataclass(eq=False, init=False)
