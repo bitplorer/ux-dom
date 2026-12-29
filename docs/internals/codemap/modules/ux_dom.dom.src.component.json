@@ -433,6 +433,12 @@
     "kind": "function",
     "public": false,
     "signature": "(arg: str)"
+   },
+   "merge_x_data": {
+    "doc": "Both ``x-data`` as one dict; ``second`` wins a key.",
+    "kind": "function",
+    "public": false,
+    "signature": "(owner, first, second)"
    }
   }
  }

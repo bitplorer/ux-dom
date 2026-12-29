@@ -22,7 +22,6 @@
    "function_level": {},
    "module_level": {
     "stdlib": [
-     "json",
      "textwrap"
     ]
    },
@@ -87,11 +86,6 @@
       "signature": "(self, key, value)"
      },
      "_merge_transition_attr": {
-      "doc": "",
-      "kind": "function",
-      "signature": "(self, key, value)"
-     },
-     "_merge_x_data_attr": {
       "doc": "",
       "kind": "function",
       "signature": "(self, key, value)"

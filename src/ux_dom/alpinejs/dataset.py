@@ -14,10 +14,9 @@ eg: with DataSet() as focused_pressed:
     ``:data-focused`` / ``:data-pressed`` bindings.
 """
 
-import json
 from textwrap import dedent
 
-from ux_dom.dom.src.component import Fragment
+from ux_dom.dom.src.component import Fragment, merge_x_data
 from ux_dom.dom.src.dom_tag import attr
 
 __all__ = [
@@ -51,22 +50,6 @@ class MergeAlpineAttributes(Fragment):
             ### but all the x_data, x_on_*... kwargs are merged..
 
     """
-
-    def _merge_x_data_attr(self, key, value):
-        if self.attributes.get(key, None):
-            x_data = json.loads(self.attributes.get(key).replace("'", '"'))
-
-            if value is None:
-                value = x_data
-            else:
-                value = json.loads(value.replace("'", '"'))
-            if isinstance(x_data, dict) and isinstance(value, dict):
-                value = x_data | value
-
-            value = json.dumps(value).replace('"', "'")
-            self.safe_attributes[key] = False
-
-        return key, value
 
     def _merge_event_attr(self, key, value):
         # remove indentation and any newlines from the attribute value
@@ -113,8 +96,8 @@ class MergeAlpineAttributes(Fragment):
 
     def _set_attribute(self, key, value):
         if isinstance(key, str):
-            if key == "x-data":
-                key, value = self._merge_x_data_attr(key, value)
+            if key == "x-data" and self.attributes.get(key, None):
+                value = merge_x_data(self, self.attributes[key], value)
 
             if key.startswith("@"):
                 key, value = self._merge_event_attr(key, value)
@@ -140,7 +123,7 @@ class DataSet(MergeAlpineAttributes):
 def dataset_focused(**kwargs):
     # Whether the element is focused, either via a mouse or keyboard.
     attr(
-        x_data="{'focused': false, 'data-focused': ''}",
+        x_data={"focused": False, "data-focused": ""},
         x_on_focus="focused = true",
         x_on_blur="focused = false",
         x_on_mousedown="focused = true",
@@ -155,7 +138,7 @@ def dataset_focus_visible(**kwargs):
     # Whether the element is keyboard focused.
     # refer: https://css-tricks.com/almanac/selectors/f/focus-visible/
     attr(
-        x_data="{'focusVisible': false, 'data-focus-visible': ''}",
+        x_data={"focusVisible": False, "data-focus-visible": ""},
         x_on_keydown_dot_tab="focusVisible = !focusVisible",
         x_on_keyup_dot_tab="focusVisible = !focusVisible",
         x_bind_data_focus_visible="focusVisible",
@@ -166,7 +149,7 @@ def dataset_focus_visible(**kwargs):
 
 def dataset_pressed(**kwargs):
     attr(
-        x_data="{'pressed': false, 'data-pressed': ''}",
+        x_data={"pressed": False, "data-pressed": ""},
         x_on_mousedown="pressed = !pressed",
         x_on_mouseup="pressed = !pressed",
         x_on_blur="pressed = false",
@@ -178,7 +161,7 @@ def dataset_pressed(**kwargs):
 
 def dataset_hovered(**kwargs):
     attr(
-        x_data="{'hovered': false, 'data-hovered': ''}",
+        x_data={"hovered": False, "data-hovered": ""},
         x_on_mouseenter="hovered = !hovered",
         x_on_mouseleave="hovered = !hovered",
         x_bind_data_hovered="hovered",
@@ -188,7 +171,7 @@ def dataset_hovered(**kwargs):
 
 def dataset_checked(checked: bool, **kwargs):
     attr(
-        x_data="{'checked': %s, 'data-state': ''}" % ("true" if checked else "false"),
+        x_data={"checked": bool(checked), "data-state": ""},
         x_bind_data_state="[checked == true ? 'checked' : 'unchecked']",
         x_on_click="checked = !checked",
         x_bind_checked="checked",
@@ -200,7 +183,7 @@ def dataset_checked(checked: bool, **kwargs):
 
 def dataset_scrolled(**kwargs):
     attr(
-        x_data="{'scrolled': false, 'data-scrolled': ''}",
+        x_data={"scrolled": False, "data-scrolled": ""},
         # taken from https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollHeight
         x_on_scroll_dot_window_dot_throttle="[scrolled = Math.abs($el.scrollHeight - $el.clientHeight - $el.scrollTop) < 1]",
         x_bind_data_scrolled="scrolled",
@@ -210,7 +193,7 @@ def dataset_scrolled(**kwargs):
 
 def dataset_scrollable(**kwargs):
     attr(
-        x_data="{'vscrollable': false, 'hscrollable': false, 'data-scrollable':''}",
+        x_data={"vscrollable": False, "hscrollable": False, "data-scrollable": ""},
         # taken from https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollHeight
         x_bind_vscrollable="window.getComputedStyle($el).overflowY === 'visible' | window.getComputedStyle($el).overflowY !== 'hidden'",
         x_bind_hscrollable="window.getComputedStyle($el).overflowX === 'visible' | window.getComputedStyle($el).overflowX !== 'hidden'",
@@ -221,7 +204,7 @@ def dataset_scrollable(**kwargs):
 
 def dataset_selected(**kwargs):
     attr(
-        x_data="{'selected': false, 'data-selected': ''}",
+        x_data={"selected": False, "data-selected": ""},
         x_on_select="selected = true",
         x_on_blur="selected = false",
         x_bind_data_selected="selected",
@@ -230,14 +213,14 @@ def dataset_selected(**kwargs):
 
 
 def dataset_xdata(**kwargs):
-    attr(x_data="{'data-xdata': ''}", x_bind_data_xdata="$data", **kwargs)
+    attr(x_data={"data-xdata": ""}, x_bind_data_xdata="$data", **kwargs)
 
 
 def dataset_ripple(**kwargs):
     # FROM: https://github.com/creativetimofficial/material-tailwind/blob/7535af58990f589e9f5ebdf25164572166a2d60a/public/material-tailwind-html-v2.js#L109
 
     attr(
-        x_data="{'mouseX': 0, 'mouseY': 0, 'x': 0,'y': 0, 'radius': ''}",
+        x_data={"mouseX": 0, "mouseY": 0, "x": 0, "y": 0, "radius": ""},
         x_on_mousemove="""(event) => {
             let element = event.currentTarget;
             let clientX = event.clientX; 
@@ -274,7 +257,7 @@ def dataset_ripple(**kwargs):
 
 def dataset_before(**kwargs):
     attr(
-        x_data="{'data-before': ''}",
+        x_data={"data-before": ""},
         x_bind_data_before="window.getComputedStyle($el, 'before').content",
         **kwargs,
     )
@@ -282,7 +265,7 @@ def dataset_before(**kwargs):
 
 def dataset_after(**kwargs):
     attr(
-        x_data="{'data-after': ''}",
+        x_data={"data-after": ""},
         x_bind_data_after="window.getComputedStyle($el, 'after').content",
         **kwargs,
     )

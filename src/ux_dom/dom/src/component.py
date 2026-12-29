@@ -418,6 +418,29 @@ def _string_child(arg: str):
     return defHTML(arg)
 
 
+def merge_x_data(owner, first, second):
+    """Both ``x-data`` as one dict; ``second`` wins a key.
+
+    Each is a dict or a JSON object as text. Anything else (``dropdown()``, ``{ open: false }``)
+    cannot be merged and raises, unless the other one is missing or the same.
+    """
+    if second is None or first == second:
+        return first
+    both = []
+    for data in (first, second):
+        try:
+            data = json.loads(data) if isinstance(data, str) else data
+        except ValueError:
+            pass
+        both.append(data)
+    if not all(isinstance(data, dict) for data in both):
+        raise ValueError(
+            f"{type(owner).__name__}: cannot merge x-data {first!r} with {second!r}. "
+            "Write both as a dict or as a JSON object, or keep one x-data"
+        )
+    return both[0] | both[1]
+
+
 class Fragment(Component):
     """Transparent group: renders children only, fans attributes onto them.
 
@@ -453,33 +476,7 @@ class Fragment(Component):
             # ===================================================================
             # merging x-data attr from Fragment class to child class
             if attr == "x-data" and child.attributes.get(attr, None):
-                # Fail closed: invalid JSON must not crash the tree build
-                try:
-                    raw_child = child.attributes.get(attr)
-                    x_data = json.loads(str(raw_child).replace("'", '"'))
-                except (json.JSONDecodeError, TypeError, ValueError) as exc:
-                    warnings.warn(
-                        f"{self.__class__.__name__}: child x-data is not JSON "
-                        f"({exc}); skipping x-data merge",
-                        stacklevel=2,
-                    )
-                    continue
-                if value is None:
-                    value = x_data
-                else:
-                    try:
-                        value = json.loads(str(value).replace("'", '"'))
-                    except (json.JSONDecodeError, TypeError, ValueError) as exc:
-                        warnings.warn(
-                            f"{self.__class__.__name__}: fragment x-data is not JSON "
-                            f"({exc}); keeping child x-data only",
-                            stacklevel=2,
-                        )
-                        continue
-                if isinstance(x_data, dict) and isinstance(value, dict):
-                    value = x_data | value
-
-                value = json.dumps(value).replace('"', "'")
+                value = merge_x_data(self, child.attributes[attr], value)
             # ===================================================================
             # --------------------------$ x-data section ------------------------
             # ===================================================================
