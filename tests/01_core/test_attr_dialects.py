@@ -58,6 +58,33 @@ class TestAttrDialects(unittest.TestCase):
                 html = button("Go", **{given: "f()"}).__render__(pretty=False)
                 self.assertEqual(html, f'<button {written}="f()">Go</button>')
 
+    def test_words_of_alpine_and_vue_are_read_only_in_their_own_names(self):
+        for given, written in {
+            "x_bind_class": ":class",
+            "x_bind__class": ":class",
+            "v_bind_href": ":href",
+            "x_bind": "x-bind",
+            "v_bind": "v-bind",
+            "x_bind_data_state": ":data-state",
+            "x_on_click": "@click",
+            "x_on__click": "@click",
+            "v_on_click": "@click",
+            "x_transition_enter": "x-transition:enter",
+            "x_transition_leave_end": "x-transition:leave-end",
+            "x_intersect_enter": "x-intersect:enter",
+            "x_intersect_leave": "x-intersect:leave",
+            "data_x_bind_a": "data-x-bind-a",
+            "data_v_bind": "data-v-bind",
+            "data_x_on_a": "data-x-on-a",
+            "data_transition_enter": "data-transition-enter",
+            "data_transition_leave_to": "data-transition-leave-to",
+            "aria_intersect_enter": "aria-intersect-enter",
+            "hx_intersect_leave": "hx-intersect-leave",
+        }.items():
+            with self.subTest(given):
+                html = button("Go", **{given: "f"}).__render__(pretty=False)
+                self.assertEqual(html, f'<button {written}="f">Go</button>')
+
     def test_l2_style_tags_css_properties(self):
         self.assertEqual(StyleTags.clean_attribute("font_size"), "font-size")
         self.assertEqual(

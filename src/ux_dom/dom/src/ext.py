@@ -450,22 +450,10 @@ class Tags(dom_tag, dom1core):
             if attribute.startswith(("hx-on--", "data-hx-on--")):
                 attribute = attribute.replace("on--", "on::", 1)
             attribute = attribute.replace("--", ":")
-            attribute = attribute.replace("v-bind-", ":")
-            attribute = attribute.replace("v-bind", "")
-            attribute = attribute.replace("x-bind-", ":")
-            attribute = attribute.replace("x-bind", "")
-            attribute = attribute.replace("transition-enter", "transition:enter")
-            attribute = attribute.replace("transition-leave", "transition:leave")
-            attribute = attribute.replace("intersect-enter", "intersect:enter")
-            attribute = attribute.replace("intersect-leave", "intersect:leave")
-            if attribute.startswith("v-on:"):
-                attribute = "@" + attribute[len("v-on:") :]
-            elif attribute.startswith("v-on-"):
-                attribute = "@" + attribute[len("v-on-") :]
-            elif attribute.startswith("x-on:"):
-                attribute = "@" + attribute[len("x-on:") :]
-            elif attribute.startswith("x-on-"):
-                attribute = "@" + attribute[len("x-on-") :]
+            # Alpine and Vue: only at the start, `data-transition-enter` is a name of the app.
+            attribute = re.sub("^[vx]-bind[-:]", ":", attribute)
+            attribute = re.sub("^[vx]-on[-:]", "@", attribute)
+            attribute = re.sub("^x-(transition|intersect)-(enter|leave)", r"x-\1:\2", attribute)
             attribute = attribute.replace("-dot-", ".")
             if attribute.startswith("hx-on-") and not attribute.startswith("hx-on:"):
                 attribute = "hx-on:" + attribute[len("hx-on-") :]
