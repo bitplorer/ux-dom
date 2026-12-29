@@ -23,12 +23,13 @@ import threading
 import typing
 from contextvars import ContextVar
 from pathlib import Path
+from weakref import WeakKeyDictionary
 
 from jinja2.utils import htmlsafe_json_dumps
 from markupsafe import Markup
 
 from ux_dom.dom.src.dom1core import dom1core
-from ux_dom.dom.src.dom_tag import _NAMESPACE_MEMO, dom_tag
+from ux_dom.dom.src.dom_tag import _NAMESPACE_MEMO, _export_value, _for_export, dom_tag
 from ux_dom.dom.src.utils.dom_util import (
     dom_text,
     escape,
@@ -89,7 +90,8 @@ _WALKER_INLINED_HOOKS = (
     "_render_close_tag",
     "_render_children",
 )
-_walker_delegates: dict = {}  # type -> bool, filled once per class
+# type -> bool, filled once per class; weak, so a class can still be freed
+_walker_delegates: WeakKeyDictionary = WeakKeyDictionary()
 
 
 def _delegates_to_render(cls) -> bool:
@@ -480,27 +482,29 @@ class Tags(dom_tag, dom1core):
             attribute = checked_attr_name(attribute)
             if value is True and attribute.lower() in self.boolean_attributes:
                 value = attribute
+            shown = _for_export(attribute)
             if value is None:
-                yield " %s" % attribute
+                yield " %s" % shown
                 continue
             if attribute == "class":
                 value = self._wrap_attr_value(
                     value, indent_level, indent_str, pretty
                 )
             if not isinstance(value, (dict, list)):
-                value = safe_attr_value(attribute, value, name)
-                if self.safe_attributes.get(attribute, True):
-                    yield ' %s="%s"' % (attribute, escape(str(value), True))
-                else:
-                    yield ' %s="%s"' % (attribute, escape_attr_minimal(value))
+
+                def attr_text(value):
+                    value = safe_attr_value(attribute, value, name)
+                    if self.safe_attributes.get(attribute, True):
+                        return escape(str(value), True)
+                    return escape_attr_minimal(value)
+
+                yield ' %s="%s"' % (shown, _export_value(value, attr_text))
             else:
                 # The JSON text is what the browser reads (SMIL splits it on
                 # ``;``), so the URL check runs on it, not on the object (#86).
                 dumped = safe_attr_value(attribute, htmlsafe_json_dumps(value), name)
-                yield " %s='%s'" % (
-                    attribute,
-                    escape(str(dumped), quote=False),
-                )
+                text = escape(str(dumped), quote=False)
+                yield " %s='%s'" % (shown, _for_export(text))
 
     def _render_attribute(self, sb, indent_level, indent_str, pretty):
         for tok in self._iter_html_attrs(indent_level, indent_str, pretty):
@@ -518,7 +522,9 @@ class Tags(dom_tag, dom1core):
         pretty=None,
     ):
         if open_tag:
-            sb.append("%s" % open_tag)
+            # A comment or doctype holds data; other markup may be template code.
+            live = not self.left_delimiter.startswith("<!")
+            sb.append(_for_export("%s" % open_tag, live))
         else:
             sb.append(self.left_delimiter)
             sb.append(checked_tag_name(name))
@@ -528,7 +534,7 @@ class Tags(dom_tag, dom1core):
 
     def _render_close_tag(self, /, sb, name, close_tag):
         if close_tag:
-            sb.append("%s" % close_tag)
+            sb.append(_for_export("%s" % close_tag, live=True))
         else:
             sb.append("".join([self.left_delimiter, "/"]))
             sb.append(checked_tag_name(name))
@@ -601,6 +607,8 @@ class Tags(dom_tag, dom1core):
                     # The render holds the tree lock already; ``__render__``
                     # would walk to the root again for every text (#125).
                     child = "".join(child._render([]))
+                else:
+                    child = _for_export(child)
 
                 if child or any(child):
                     if pretty:
@@ -1200,11 +1208,13 @@ class StyleTags(Tags):
             if (
                 value is not False and value is not None
             ):  # False values must be omitted completely
-                safe = self._css_value(attribute, value)
-                sb.append(attribute_joiner % (attribute, safe))
+                safe = _export_value(
+                    value, lambda v: self._css_value(attribute, v), raw_text=True
+                )
+                sb.append(attribute_joiner % (_for_export(attribute), safe))
 
             if value is None:  # a bare (minimized) attribute
-                sb.append(" %s" % attribute)
+                sb.append(" %s" % _for_export(attribute))
         return sb
 
     @staticmethod

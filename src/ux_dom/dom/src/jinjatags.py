@@ -8,11 +8,12 @@
 
 Delimiter spacing is intentional; see tests for exact contracts.
 """
-import threading
+
+import re
 
 from jinja2.sandbox import SandboxedEnvironment
 
-from ux_dom.dom.src.dom_tag import dom_tag
+from ux_dom.dom.src.dom_tag import _export_text, dom_tag
 from ux_dom.dom.src import ext as extension
 
 __all__ = [
@@ -203,12 +204,12 @@ class Var(JinjaSingleTags):
 # code cannot reach Python internals. Sync on purpose: an async env's
 # .render() calls asyncio.run() and fails inside a running event loop.
 _ENV = SandboxedEnvironment(autoescape=True, lstrip_blocks=True, trim_blocks=True)
-# Braces in tree text and attribute strings are user data, not template code.
+# Braces in tree text and attributes are user data, not template code.
 # They travel through Jinja as private-use characters and come back as entities.
 # U+E000/U+E001/U+E002 already in the data are escaped first: the final swap
 # must not rewrite user text or context values into &#123;/&#125;.
 _LBRACE, _RBRACE, _ESC = "\ue000", "\ue001", "\ue002"
-_EXPORT_LOCK = threading.RLock()
+_EDGE = _ESC + "3"  # keeps data apart from a brace beside it; ``_finish`` drops it
 
 
 def _protect(text):
@@ -219,14 +220,16 @@ def _protect(text):
     )
 
 
-def _hide_braces(text):
-    return _protect(text).replace("{", _LBRACE).replace("}", _RBRACE)
-
-
-def _needs_rewrite(text):
-    return (
-        "{" in text or "}" in text or _LBRACE in text or _RBRACE in text or _ESC in text
-    )
+def _export(text, live, raw_text):
+    """Text of the tree for Jinja: only ``live`` text keeps its braces."""
+    text = _protect(text)
+    if live:
+        return text
+    # A brace of the template (a CSS rule's own) must not form a tag with data.
+    text = re.sub(r"\A(?=[%#{}])|(?<=[%#])\Z", _EDGE, text)
+    if raw_text:
+        return re.sub("[{}]", r"{{'\g<0>'}}", text)
+    return text.replace("{", _LBRACE).replace("}", _RBRACE)
 
 
 def _finish(text):
@@ -235,6 +238,7 @@ def _finish(text):
         .replace(_RBRACE, "&#125;")
         .replace(_ESC + "1", _LBRACE)
         .replace(_ESC + "2", _RBRACE)
+        .replace(_EDGE, "")
         .replace(_ESC + "0", _ESC)
     )
 
@@ -271,64 +275,15 @@ def _protect_context(value):
     return value
 
 
-def _neutralize(node, undo):
-    attrs = getattr(node, "attributes", None)
-    if isinstance(attrs, dict):
-        control = getattr(node, "CONTROL_ATTRS", ())
-        for key, value in list(attrs.items()):
-            if not isinstance(value, str) or not _needs_rewrite(value):
-                continue
-            # Control attributes are template syntax. Hide braces only in data.
-            updated = _protect(value) if key in control else _hide_braces(value)
-            if updated != value:
-                undo.append((attrs, key, value))
-                attrs[key] = updated
-    if isinstance(node, dom_text):
-        text = getattr(node, "text", None)
-        if isinstance(text, str) and _needs_rewrite(text):
-            # Missing `escaped` fails closed: the node is data, not template code.
-            hide = getattr(node, "escaped", True)
-            updated = _hide_braces(text) if hide else _protect(text)
-            if updated != text:
-                undo.append((node, "text", text))
-                node.text = updated
-        return
-    children = getattr(node, "children", None)
-    if not isinstance(children, list):
-        return
-    for i, child in enumerate(children):
-        if isinstance(child, str):
-            if _needs_rewrite(child):
-                updated = type(child)(_hide_braces(child))
-                if updated != child:
-                    undo.append((children, i, child))
-                    children[i] = updated
-        else:
-            _neutralize(child, undo)
-
-
-def _restore(undo):
-    for target, key, value in reversed(undo):
-        if isinstance(target, (dict, list)):
-            target[key] = value
-        else:
-            setattr(target, key, value)
-
-
 def render_jinja(template, **options):
     safe_options = _protect_context(options)
     if isinstance(template, dom_tag):
-        with _EXPORT_LOCK:
-            undo = []
-            try:
-                _neutralize(template, undo)
-                source = template.__render__()
-            finally:
-                _restore(undo)
+        with _export_text(_export):
+            source = template.__render__()
     else:
         source = _protect(template) if isinstance(template, str) else template
     out = _ENV.from_string(source).render(**safe_options)
     return raw(_finish(out))
 
 
-from ux_dom.dom.src.utils import dom_text, raw
+from ux_dom.dom.src.utils import raw

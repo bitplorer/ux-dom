@@ -1,7 +1,7 @@
 """Sync ``__render__`` is the reference: ``__async_render__`` must match it.
 
-Also locks two small DOM defects found by the same audit (#59):
-``previousSibling`` of a first child, and ``body=`` asset inference.
+Also locks a small DOM defect found by the same audit (#59):
+``previousSibling`` of a first child.
 """
 
 from __future__ import annotations
@@ -224,42 +224,6 @@ class TestPreviousSibling(unittest.TestCase):
         self.assertIs(last.previousSibling, first)
         self.assertIs(first.nextSibling, last)
         self.assertIsNone(last.nextSibling)
-
-
-class TestBodyAssetInference(unittest.TestCase):
-    def render(self, **kw):
-        doc = Document(ensure_csrf_token=False)(div("x"), **kw)
-        return doc.__render__(pretty=False)
-
-    def test_body_meta_dict_is_meta(self):
-        html = self.render(body=[{"name": "theme-color", "content": "#000"}])
-        self.assertIn('<meta content="#000" name="theme-color">', html)
-        self.assertNotIn("<script content=", html)
-
-    def test_body_uppercase_css_is_link(self):
-        html = self.render(body=["/css/APP.CSS"])
-        self.assertIn('<link href="/css/APP.CSS" rel="stylesheet">', html)
-        self.assertNotIn('<script src="/css/APP.CSS"', html)
-
-    def test_body_explicit_link_tag_wins(self):
-        html = self.render(
-            body=[
-                {"tag": "link", "href": "/a.css", "name": "x"},
-                {"tag": "css", "href": "/b.css", "charset": "utf-8"},
-                {"tag": "link", "src": "/c.css"},
-            ]
-        )
-        self.assertIn('<link href="/a.css" name="x" rel="stylesheet">', html)
-        self.assertIn('<link charset="utf-8" href="/b.css" rel="stylesheet">', html)
-        self.assertIn('<link rel="stylesheet" src="/c.css">', html)
-        self.assertNotIn('<meta charset="utf-8" href', html)
-
-    def test_body_defaults_unchanged(self):
-        html = self.render(body=["/js/app.js", "/app", "/a.css", {"href": "/b.css"}])
-        self.assertIn('<script src="/js/app.js"></script>', html)
-        self.assertIn('<script src="/app"></script>', html)
-        self.assertIn('<link href="/a.css" rel="stylesheet">', html)
-        self.assertIn('<link href="/b.css" rel="stylesheet">', html)
 
 
 if __name__ == "__main__":

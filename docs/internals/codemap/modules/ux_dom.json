@@ -90,6 +90,7 @@
    "tests/07_resilience/test_foreign_content_raw_text.py",
    "tests/07_resilience/test_html_tree_construction.py",
    "tests/07_resilience/test_htmx_alpine_opt_in.py",
+   "tests/07_resilience/test_jinja_and_string_nonce.py",
    "tests/07_resilience/test_markdown_render_kwarg.py",
    "tests/07_resilience/test_ownership_hard_cut.py",
    "tests/07_resilience/test_py2_residue_absent.py",

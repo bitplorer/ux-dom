@@ -78,6 +78,7 @@
      "copy",
      "functools",
      "numbers",
+     "re",
      "typing"
     ]
    },
@@ -109,6 +110,33 @@
     "kind": "function",
     "public": false,
     "signature": "()"
+   },
+   "_encodable": {
+    "doc": "``text`` as UTF-8 can carry it: a lone surrogate is U+FFFD, as in a browser.",
+    "kind": "function",
+    "public": false,
+    "signature": "(text)"
+   },
+   "_export_text": {
+    "decorators": [
+     "contextmanager"
+    ],
+    "doc": "",
+    "kind": "function",
+    "public": false,
+    "signature": "(change)"
+   },
+   "_export_value": {
+    "doc": "``make(value)`` as data. A tag (``href=Var(\"link\")``) has exported its own text.",
+    "kind": "function",
+    "public": false,
+    "signature": "(value, make, raw_text=False)"
+   },
+   "_for_export": {
+    "doc": "",
+    "kind": "function",
+    "public": false,
+    "signature": "(text, live=False, raw_text=False)"
    },
    "_get_with_stack": {
     "doc": "Stack for the current Context; create a **new** list only when needed.",

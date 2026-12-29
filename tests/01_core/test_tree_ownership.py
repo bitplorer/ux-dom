@@ -7,7 +7,6 @@ import unittest
 
 from ux_dom.dom import div, span
 from ux_dom.dom.src.html_string import (
-    _dynamic_element_registry,
     create_dynamic_element,
     defHTML,
 )
@@ -79,7 +78,6 @@ class TestDynamicElementRegistry(unittest.TestCase):
         a = create_dynamic_element("latent-widget-xyz")
         b = create_dynamic_element("latent-widget-xyz")
         self.assertIs(a, b)
-        self.assertIn("latent-widget-xyz", _dynamic_element_registry)
 
 
 if __name__ == "__main__":

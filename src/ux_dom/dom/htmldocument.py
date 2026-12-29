@@ -51,6 +51,20 @@ class Body(component.Component):
         return self
 
 
+def _checked_tags(items):
+    """The tags of call-time ``head=`` / ``body=``. Text is refused: a page would
+    load it as a URL."""
+    tags = [item for item in items if item is not None and item is not False]
+    for item in tags:
+        if not isinstance(item, dom_tag):
+            raise TypeError(
+                "head= and body= take tags, not %s: write script(src=...), "
+                "link(...) or title(...); page content is a positional argument"
+                % type(item).__name__
+            )
+    return tags
+
+
 @dataclass(eq=False)
 class HtmlDocument(component.Component):
     csrf_field = "X-CSRF-TOKEN"
@@ -229,35 +243,6 @@ class HtmlDocument(component.Component):
                 )
         return element
 
-    def _asset_tag(self, item, default):
-        """Tag for a ``head=`` / ``body=`` asset (str path or attr dict).
-
-        ``default`` ("link" in head, "script" in body) only decides items that
-        name no tag, extension or tell-tale attribute.
-        """
-        tags = self.html_tags
-        if isinstance(item, str):
-            path = item.rstrip("/")
-            if path.endswith((".js", ".mjs")):
-                return tags.script(src=item)
-            if default == "link" or path.lower().endswith(".css"):
-                return tags.link(href=item, rel="stylesheet")
-            return tags.script(src=item)
-        d = dict(item)
-        tag = d.pop("tag", None)
-        explicit_link = tag in ("link", "css")
-        # Body honours an explicit link tag first. Head keeps its historical
-        # order (script/meta inference before the tag), which is pinned.
-        if not (explicit_link and default == "script"):
-            if tag in ("script", "js") or ("src" in d and "href" not in d):
-                return tags.script(**d)
-            if tag == "meta" or ("charset" in d or "name" in d or "http_equiv" in d):
-                return tags.meta(**d)
-        if default == "link" or explicit_link or ("href" in d and "src" not in d):
-            d.setdefault("rel", "stylesheet")
-            return tags.link(**d)
-        return tags.script(**d)
-
     def render(
         self, *args, head=None, body=None, common_head=None, common_body=None, **kwargs
     ):
@@ -274,12 +259,7 @@ class HtmlDocument(component.Component):
         with self.html_tags.html() as self.html:
             # ^Head Section
             with self.html_tags.head() as self.head:
-                if any(head):
-                    for _head_file in head:
-                        if isinstance(_head_file, dom_tag):
-                            self.head._add(_head_file)
-                        elif isinstance(_head_file, (str, dict)):
-                            self.head._add(self._asset_tag(_head_file, "link"))
+                self.head._add(*_checked_tags(head))
 
                 if any(common_head):
                     for _hd in common_head:
@@ -293,12 +273,7 @@ class HtmlDocument(component.Component):
             with self.html_tags.body(
                 self._entry_with_context, *args, **kwargs
             ) as self.body:
-                if any(body):
-                    for _body_file in body:
-                        if isinstance(_body_file, dom_tag):
-                            self.body._add(_body_file)
-                        elif isinstance(_body_file, (str, dict)):
-                            self.body._add(self._asset_tag(_body_file, "script"))
+                self.body._add(*_checked_tags(body))
 
                 self.body._add(self._Body_placeholder)
                 # Definitions slot: auto-filled at pre_render from hosts

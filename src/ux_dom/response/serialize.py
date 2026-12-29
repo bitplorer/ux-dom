@@ -205,7 +205,7 @@ def prepare_html_body(content: Any) -> Any:
         stamp_tree(content, n)
     if hasattr(content, "__render__"):
         content = content.__render__()
-    return content
+    return dom_tag._encodable(content) if isinstance(content, str) else content
 
 
 def to_html_bytes(content: Any, *, encoding: str = "utf-8") -> bytes:
@@ -249,7 +249,7 @@ def prepare_html_stream(html_content: Any) -> Any:
         return _async_bytes_chunks(bytes(html_content))
 
     if isinstance(html_content, str):
-        return _async_str_chunks(html_content)
+        return _async_str_chunks(dom_tag._encodable(html_content))
 
     if hasattr(html_content, "__aiter__"):
         return html_content

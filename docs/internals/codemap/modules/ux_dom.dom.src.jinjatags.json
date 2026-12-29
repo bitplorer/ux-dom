@@ -31,7 +31,7 @@
      "jinja2.sandbox"
     ],
     "stdlib": [
-     "threading"
+     "re"
     ]
    },
    "type_checking": {}
@@ -304,29 +304,17 @@
     },
     "public": true
    },
+   "_export": {
+    "doc": "Text of the tree for Jinja: only ``live`` text keeps its braces.",
+    "kind": "function",
+    "public": false,
+    "signature": "(text, live, raw_text)"
+   },
    "_finish": {
     "doc": "",
     "kind": "function",
     "public": false,
     "signature": "(text)"
-   },
-   "_hide_braces": {
-    "doc": "",
-    "kind": "function",
-    "public": false,
-    "signature": "(text)"
-   },
-   "_needs_rewrite": {
-    "doc": "",
-    "kind": "function",
-    "public": false,
-    "signature": "(text)"
-   },
-   "_neutralize": {
-    "doc": "",
-    "kind": "function",
-    "public": false,
-    "signature": "(node, undo)"
    },
    "_protect": {
     "doc": "",
@@ -339,12 +327,6 @@
     "kind": "function",
     "public": false,
     "signature": "(value)"
-   },
-   "_restore": {
-    "doc": "",
-    "kind": "function",
-    "public": false,
-    "signature": "(undo)"
    },
    "render_jinja": {
     "doc": "",

@@ -30,7 +30,7 @@ import html
 import re
 
 from ux_dom.dom.src.concurrency import multi_tree_lock
-from ux_dom.dom.src.dom_tag import dom_tag
+from ux_dom.dom.src.dom_tag import _export_text, _for_export, dom_tag
 
 __all__ = [
     "include",
@@ -432,8 +432,20 @@ def escape_attr_minimal(data):
     return str(data).replace("&", "&amp;").replace('"', "&quot;")
 
 
+_LONG_REFERENCE = re.compile(r"&#([0-9]{500,})")
+
+
+def short_references(text):
+    """``text`` with no numeric reference too long for ``int()``, which raises.
+
+    Eight digits without leading zeros are out of range already, so the
+    reference still decodes to what a browser reads.
+    """
+    return _LONG_REFERENCE.sub(lambda m: "&#" + (m[1].lstrip("0") or "0")[:8], text)
+
+
 def _probe(text):
-    return _URL_NOISE.sub("", html.unescape(text)).lower()
+    return _URL_NOISE.sub("", html.unescape(short_references(text))).lower()
 
 
 def _is_protocol_relative(probe):
@@ -482,7 +494,8 @@ def _css_urls(text, *, declarations=False):
     """
     if not declarations and any(c in text for c in "\n\r\f"):
         return None
-    urls, stack, name, i, end = [], [], "", 0, len(text)
+    # ``text[start:i]`` is the name right before ``i``.
+    urls, stack, start, i, end = [], [], 0, 0, len(text)
     while i < end:
         char = text[i]
         if char in "\"'":
@@ -496,13 +509,14 @@ def _css_urls(text, *, declarations=False):
                 return None
             if stack and stack[-1] in _CSS_URL_FUNCTIONS:
                 urls.append(_css_unescape(text[i + 1 : j]))
-            i, name = j + 1, ""
+            i = start = j + 1
             continue
         if char in "\\{}" or text.startswith("/*", i):
             return None
         if char == ";" and (stack or not declarations):
             return None
-        if char == "(" and name.lower() == "url":
+        name = text[start:i].lower() if char == "(" else "["
+        if name == "url":
             j = i + 1
             while j < end and text[j] in _CSS_WHITESPACE:
                 j += 1
@@ -512,14 +526,15 @@ def _css_urls(text, *, declarations=False):
                 if close < 0 or any(c in "\"'(\\" + _CSS_WHITESPACE for c in url):
                     return None
                 urls.append(url)
-                i, name = close + 1, ""
+                i = start = close + 1
                 continue
         if char in "([":
-            stack.append(name.lower() if char == "(" else "[")
+            stack.append(name)
         elif char in ")]" and (not stack or (stack.pop() == "[") != (char == "]")):
             return None
-        name = name + char if char.isalnum() or char in "-_" or char > "\x7f" else ""
         i += 1
+        if not (char.isalnum() or char in "-_" or char > "\x7f"):
+            start = i
     return None if stack else urls
 
 
@@ -604,7 +619,7 @@ def _sse_ws_value_ok(text, *, cross):
     # Decode first. ``&#32;`` is a space; splitting the raw source would miss it.
     # ``_probe`` decodes again. That second decode only over-refuses, so it
     # fails closed. Leave it.
-    decoded = html.unescape(str(text))
+    decoded = html.unescape(short_references(str(text)))
     # Tab/space between slashes is still a protocol-relative URL after the noise strip.
     if _is_protocol_relative(_probe(decoded)):
         return False
@@ -775,7 +790,8 @@ class lazy(dom_tag):
         self.kwargs = kwargs
 
     def _render(self, sb, *a, **kw):
-        r = self.func(*self.args, **self.kwargs)
+        with _export_text(None):  # what ``func`` renders itself is a plain result
+            r = self.func(*self.args, **self.kwargs)
         if isinstance(r, dom_tag):
             # A tag renders as a child at this position: same layout arguments,
             # and its context checks (a CSS rule outside <style>, #81) see
@@ -800,7 +816,7 @@ class lazy(dom_tag):
         trusted = isinstance(r, dom_tag) or callable(getattr(r, "__html__", None))
         if not trusted and not getattr(type(self.parent), "raw_text", None):
             text = str_escape(text)
-        sb.append(text)
+        sb.append(text if isinstance(r, dom_tag) else _for_export(text))
         return sb
 
 
@@ -822,7 +838,10 @@ class dom_text(dom_tag):
         super(dom_text, self).__init__()
 
     def _render(self, sb, *a, **kw):
-        sb.append(self.text)
+        # Missing ``escaped`` fails closed: the node is data, not template code.
+        live = not getattr(self, "escaped", True)
+        raw_text = getattr(type(self.parent), "raw_text", None) is not None
+        sb.append(_for_export(self.text, live, raw_text))
         return sb
 
 

@@ -16,6 +16,7 @@ import copy
 
 # pylint: disable=bad-indentation, bad-whitespace, missing-docstring
 import numbers
+import re
 import typing
 
 from ux_dom.dom.src.concurrency import multi_tree_lock, tree_lock_for
@@ -90,6 +91,42 @@ class dom_string(str):
 # Per-render memo for ``htmltags._parsed_namespace``: id -> record (which
 # holds the node, so its id cannot be reused while the render runs).
 _NAMESPACE_MEMO: ContextVar = ContextVar("ux_dom_namespace_memo", default=None)
+
+# ``render_jinja`` sets it: ``(text, live, raw_text) -> text``, applied to all
+# text a render writes. ``live`` text is template code, the rest is data;
+# ``raw_text`` is data in ``<style>`` / ``<script>``, where no entity is decoded.
+_EXPORT_TEXT: ContextVar = ContextVar("ux_dom_export_text", default=None)
+
+
+def _for_export(text, live=False, raw_text=False):
+    change = _EXPORT_TEXT.get()
+    return text if change is None else change(text, live, raw_text)
+
+
+@contextmanager
+def _export_text(change):
+    token = _EXPORT_TEXT.set(change)
+    try:
+        yield
+    finally:
+        _EXPORT_TEXT.reset(token)
+
+
+def _export_value(value, make, raw_text=False):
+    """``make(value)`` as data. A tag (``href=Var("link")``) has exported its own text."""
+    if isinstance(value, dom_tag) or _EXPORT_TEXT.get() is None:
+        return make(value)
+    with _export_text(None):  # what the value renders itself is a plain result
+        text = make(value)
+    return _for_export(text, raw_text=raw_text)
+
+
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def _encodable(text):
+    """``text`` as UTF-8 can carry it: a lone surrogate is U+FFFD, as in a browser."""
+    return text if text.isascii() else _SURROGATE.sub("\ufffd", text)
 
 
 class dom_tag(object):
@@ -859,7 +896,7 @@ class dom_tag(object):
         """
         with multi_tree_lock(self):
             html_tokens = self._render([], 0, indent, pretty)
-            return "".join(html_tokens)
+            return _encodable("".join(html_tokens))
 
     def _walk_render_tokens(self, indent_level, indent_str, pretty, _seen=None):
         """Yield HTML tokens while walking the tree (sync generator).
@@ -907,7 +944,7 @@ class dom_tag(object):
                 _NAMESPACE_MEMO.reset(token)
         n = 0
         for html_token in tokens:
-            yield html_token
+            yield _encodable(html_token)
             n += 1
             if chunk_size and n % chunk_size == 0:
                 await asyncio.sleep(0)
@@ -943,8 +980,11 @@ class dom_tag(object):
                 attribute = checked_attr_name(attribute)
                 if value is True and attribute.lower() in self.boolean_attributes:
                     value = attribute
-                safe = safe_attr_value(attribute, value, name)
-                sb.append(' %s="%s"' % (attribute, escape(str(safe), True)))
+                text = _export_value(
+                    value,
+                    lambda v: escape(str(safe_attr_value(attribute, v, name)), True),
+                )
+                sb.append(' %s="%s"' % (_for_export(attribute), text))
 
         sb.append(">")
 
@@ -974,7 +1014,7 @@ class dom_tag(object):
                     sb.append(indent_str * indent_level)
                 child._render(sb, indent_level, indent_str, pretty, _seen=_seen)
             else:
-                sb.append(str(child))
+                sb.append(_export_value(child, str))
 
         return inline
 

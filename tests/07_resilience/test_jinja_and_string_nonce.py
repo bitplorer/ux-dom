@@ -8,10 +8,15 @@ import random
 
 import pytest
 
-from ux_dom.dom import a, div, li, p, script
+from ux_dom import Fragment, ReactiveComponent
+from ux_dom.dom import a, comment, div, li, p, script, span, style
+from ux_dom.dom.src.csstags import CSSClass, Keyframes
+from ux_dom.dom.htmlelement import HTMLElement
 from ux_dom.dom.src.dom_tag import dom_tag
+from ux_dom.dom.src.html_string import defHTML
 from ux_dom.dom.src.jinjatags import For, Var, render_jinja
-from ux_dom.dom.src.utils import dom_text
+from ux_dom.dom.src.utils import dom_text, raw
+from ux_dom.dom.src.utils.dom_util import lazy
 from ux_dom.plugins.csp import reset_nonce, set_nonce, stamp_nonce, stamp_tree
 from ux_dom.response.serialize import prepare_html_body, to_html_bytes
 
@@ -153,3 +158,108 @@ def test_property_any_text_round_trips_through_jinja_export():
         assert "{" not in out and "}" not in out, t
         if t:
             assert html.unescape(out).count(t) >= 2, t
+
+
+class _Named:
+    def __str__(self):
+        return "{{ 7*7 }}"
+
+
+class _Rendered:
+    def __str__(self):
+        return str(p("{a}"))
+
+
+class box(CSSClass):
+    pass
+
+
+class _Live(ReactiveComponent):
+    def render(self):
+        return div("{{ 7*7 }}", title="{{ 7*7 }}")
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: div(x_data={"q": "{{ 7*7 }}"}),
+        lambda: div(data_a=["{{ 7*7 }}"]),
+        lambda: div(title=_Named()),
+        lambda: div(**{"data-{{7*7}}": "x"}),
+        lambda: div(**{"x{{7*7}}": None}),
+        lambda: div(title=span("{{ 7*7 }}")),
+        lambda: div(lazy(lambda: "{{ 7*7 }}")),
+        lambda: div(lazy(lambda: _Named())),
+        lambda: div(lazy(lambda: p("{{ 7*7 }}", title="{{ 7*7 }}"))),
+        lambda: div(_Live()),
+        lambda: comment("{{ 7*7 }}"),
+        lambda: style(box(content="'{{ 7*7 }}'")),
+        lambda: style(box("{{ 7*7 }}")),
+        lambda: Fragment("<p>{{ 7*7 }}</p>"),
+        lambda: HTMLElement("{{ 7*7 }}"),
+        lambda: HTMLElement("<textarea>\n{{ 7*7 }}</textarea>"),
+        lambda: div(*defHTML("<p title='{{ 7*7 }}'>&amp;{{ 7*7 }}</p>")),
+        lambda: div(*defHTML("<style>p{content:'{{ 7*7 }}'}</style>", document=True)),
+        lambda: For("n in ns", p("{{ 7*7 }}", x_data={"a": "{{ 7*7 }}"})),
+    ],
+)
+def test_data_is_never_template_code_wherever_it_is_written(make):
+    out = str(render_jinja(make(), ns=[1]))
+    assert "49" not in out
+    assert "7*7" in out
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: div(lazy(lambda: str(p("{a}")))),
+        lambda: div(title=span("{a}")),
+        lambda: dom_tag(title=span("{a}")),
+        lambda: div(title=_Rendered()),
+        lambda: dom_tag(title=_Rendered()),
+    ],
+)
+def test_text_that_a_value_renders_itself_is_unchanged(make):
+    out = html.unescape(str(render_jinja(make())))
+    assert out.count("{a}") == 1
+    assert not set("\ue000\ue001\ue002") & set(out)
+
+
+def test_a_nested_css_rule_is_written_once():
+    class spin(Keyframes):
+        pass
+
+    assert "'{a}'" in str(render_jinja(style(spin(to={"content": "'{a}'"}))))
+
+
+@pytest.mark.parametrize(
+    "data", ["% print(7*7) %", "%print(7*7)", "# x #", "% set a=1 %}{{a", "{x", "}x", "x}", "{{x}}", "%", "#", "%%"]
+)
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda d: style(box(d)),
+        lambda d: style(box(dom_text(d))),
+        lambda d: style(box(lazy(lambda: d))),
+        lambda d: style(box(d, color="red")),
+        lambda d: box(d),
+        lambda d: div(raw("{"), d, raw("}")),
+        lambda d: div(raw("{"), d, d, raw("}")),
+    ],
+)
+@pytest.mark.parametrize("pretty", [True, False])
+def test_data_beside_a_brace_of_the_template_stays_data(data, make, pretty, monkeypatch):
+    render = dom_tag.__render__
+    monkeypatch.setattr(dom_tag, "__render__", lambda self, *a, **k: render(self, pretty=pretty))
+    assert data in html.unescape(str(render_jinja(make(data))))
+
+
+def test_css_of_a_string_keeps_its_braces():
+    css = "p{color:red}@media print{p{color:#000}}"
+    (node,) = defHTML(f"<style>{css}</style>", document=True)
+    assert css in str(render_jinja(div(node)))
+
+
+def test_a_template_value_in_an_attribute_stays_live():
+    out = str(render_jinja(a("go", title=Var("n"), x_data={"a": 1}), n="{x}"))
+    assert 'title="{x}"' in out
