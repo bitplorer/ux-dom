@@ -463,7 +463,7 @@
     "doc": "What ``nodes`` put into the HTML: tags, and each ``ReactiveComponent`` as itself.",
     "kind": "function",
     "public": false,
-    "signature": "(nodes)"
+    "signature": "(nodes, seen=None)"
    },
    "merge_x_data": {
     "doc": "Both ``x-data`` as one dict; ``second`` wins a key.",

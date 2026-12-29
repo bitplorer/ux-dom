@@ -10,6 +10,8 @@ import pytest
 from ux_dom import Component, Document, Fragment, ReactiveComponent
 from ux_dom.alpinejs import DataSet
 from ux_dom.dom.src.htmltags import div, li, span, ul
+from ux_dom.dom.src.utils.dom_util import raw
+from markupsafe import Markup
 
 
 @dataclass(eq=False)
@@ -328,12 +330,76 @@ def test_every_component_renders_once_per_paint_however_deep():
             calls.append(level)
             return div(Deep(level=level - 1)) if level else div("end")
 
-    _html(Fragment(Deep(level=9), className="g"))
-    assert calls == list(range(9, -1, -1))
+    for pretty in (False, True):
+        Fragment(Deep(level=9), className="g").__render__(pretty=pretty)
+        assert calls == list(range(9, -1, -1))
+        calls.clear()
+
+
+@pytest.mark.parametrize(
+    "shown, html",
+    [
+        ("a <i>b</i>", "a <i>b</i>"),
+        (Markup("a <i>b</i>"), "a <i>b</i>"),
+        (lambda: raw("<u>r</u>"), "<u>r</u>"),
+        (lambda: [raw("<u>r</u>"), span("s")], '<u>r</u><span class="g">s</span>'),
+        (lambda: [], ""),
+        (lambda: Fragment("t"), "t"),
+        (lambda: span("s"), '<span class="g">s</span>'),
+    ],
+    ids="text markup raw list nothing fragment tag".split(),
+)
+def test_what_render_may_return(shown, html):
+    class Shown(ReactiveComponent):
+        def render(self):
+            return shown() if callable(shown) else shown
+
+    page = div(Fragment(Shown(), className="g"))
+    want = html.replace("<i>", '<i class="g">') if shown == "a <i>b</i>" and type(shown) is str else html
+    assert _html(page) == _html(page) == f"<div>{want}</div>"
+    assert _html(Shown()) == want.replace(' class="g"', "")
+
+
+@pytest.mark.parametrize("shown", [lambda: span("a"), lambda: "a", lambda: Fragment(One(n=1)), lambda: Fragment(span("a"))])
+def test_the_first_paint_looks_like_the_second(shown):
+    class Shown(ReactiveComponent):
+        def render(self):
+            return shown()
+
+    page = div(Shown(), span("c"))
+    first = page.__render__()
+    assert first == page.__render__()
+    assert first == div(shown(), span("c")).__render__()  # no newline that shows as a space
+
+
+def test_get_on_the_page_finds_what_is_there_now():
+    @dataclass(eq=False)
+    class Named(ReactiveComponent):
+        n: int = 0
+
+        def render(self, n=0):
+            return div(id=f"i{n}")
+
+    c = Named(n=0)
+    page = div(c)
+    _html(page)
+    c.n = 1
+    assert page.get(id="i0") == []
+    assert len(page.get(id="i1")) == 1
+    assert page.get(Named) == [c]
+
+
+def test_two_groups_in_each_other_do_not_hang():
+    one, two = Fragment(className="a"), Fragment(className="b")
+    one.add(two)
+    two.add(one)
+    two.add(div("q"), One(n=1))
+    assert "q" in _html(two) and "n1" in _html(two)
+    Fragment(two, className="c")
 
 
 def _leaf(path, n):
-    return div(f"{path}={n}", **{"class": "own", "@click": "own()"})
+    return div(f"{path}={n}", id=f"{path}={n}", **{"class": "own", "@click": "own()"})
 
 
 INSIDE = {
@@ -398,7 +464,7 @@ def test_after_any_changes_the_page_paints_like_one_built_new(seed):
         values = {path: c.n for path, c in top.live.items()}
         return _html(AROUND[around](Any(n=top.n, shape=shape, values=values)))
 
-    _html(page)
+    assert page.__render__() == page.__render__()
     for _ in range(8):
         step, c = pick.random(), top.live[pick.choice(sorted(top.live))]
         if step < 0.2:
@@ -413,4 +479,8 @@ def test_after_any_changes_the_page_paints_like_one_built_new(seed):
         else:
             c.n += 1
             top.values[c.path] = c.n
+        ids = [tag["id"] for tag in page.get(div) if "id" in tag.attributes]
+        want = AROUND[around](Any(n=top.n, shape=shape, values={p: c.n for p, c in top.live.items()}))
+        assert ids == [tag["id"] for tag in want.get(div) if "id" in tag.attributes], (shape, around)
         assert _html(page) == _html(page) == built_new(), (shape, around)
+        assert page.__render__() == want.__render__() == page.__render__(), (shape, around)

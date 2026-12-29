@@ -437,7 +437,7 @@ def _flat(args):
             yield from _flat(arg)
 
 
-def _tags(nodes):
+def _tags(nodes, seen=None):
     """What ``nodes`` put into the HTML: tags, and each ``ReactiveComponent`` as itself."""
     for node in nodes:
         if not isinstance(node, (extension.Tags, dom_tag)):
@@ -445,14 +445,18 @@ def _tags(nodes):
         if not isinstance(node, Component) or isinstance(node, ReactiveComponent):
             yield node
             continue
-        entry = getattr(node, "_entry", node)
-        yield from _tags(node.children if entry is node else [entry])
+        seen = set() if seen is None else seen  # two groups can be in each other
+        if id(node) not in seen:
+            seen.add(id(node))
+            entry = getattr(node, "_entry", node)
+            yield from _tags(node.children if entry is node else [entry], seen)
 
 
 def _groups_around(node):
     """Each ``Fragment`` around ``node``, nearest first, and whether its ``id`` is for ``node``."""
-    first = True
-    while isinstance(parent := node.parent, Component):
+    first, seen = True, set()  # two groups can be in each other
+    while isinstance(parent := node.parent, Component) and id(parent) not in seen:
+        seen.add(id(parent))
         first = first and next((c for c in parent.children if isinstance(c, dom_tag)), node) is node
         if isinstance(parent, Fragment):
             yield parent, first
@@ -662,6 +666,8 @@ class ReactiveComponent(Component):
     call ``render()`` as well.
     """
 
+    _content_at_paint = True
+
     def __post_init__(self, *args, **kwargs):
         if getattr(self, "_entry", None) is None:
             Component.__init__(self)
@@ -714,7 +720,7 @@ class ReactiveComponent(Component):
     def _find(self, tag=None, **kwargs):
         with multi_tree_lock(self):
             self._build()
-        yield from super()._find(tag, **kwargs)
+        return super()._find(tag, **kwargs)
 
     def __contains__(self, item):
         with multi_tree_lock(self):
@@ -736,12 +742,17 @@ class ReactiveComponent(Component):
     ):
         with multi_tree_lock(self):
             self._build()
-            tags = [t for t in _tags(self.children) if not isinstance(t, ReactiveComponent)]
-            own = [(tag, tag.attributes, tag.safe_attributes) for tag in tags]
+            own = [
+                (tag, name, value)
+                for tag in _tags(self.children)
+                if not isinstance(tag, ReactiveComponent)
+                for name in ("attributes", "safe_attributes")
+                if (value := getattr(tag, name, None)) is not None  # text has no safe ones
+            ]
             try:
                 # For this paint only: render() may return the same tag again.
-                for tag, attributes, safe in own:
-                    tag.attributes, tag.safe_attributes = dict(attributes), dict(safe)
+                for tag, name, value in own:
+                    setattr(tag, name, dict(value))
                 for group, first in _groups_around(self):
                     for child in self.children:
                         if isinstance(child, dom_tag):
@@ -749,5 +760,5 @@ class ReactiveComponent(Component):
                             first = False
                 return super()._render(sb, indent_level, indent_str, pretty, _seen=_seen)
             finally:
-                for tag, attributes, safe in own:
-                    tag.attributes, tag.safe_attributes = attributes, safe
+                for tag, name, value in own:
+                    setattr(tag, name, value)

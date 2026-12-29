@@ -10,6 +10,7 @@
    "tests/01_core/test_pretty_inline_text.py",
    "tests/01_core/test_public_dom_seam.py",
    "tests/01_core/test_raw_text_elements.py",
+   "tests/01_core/test_reactive_old_content.py",
    "tests/04_production/test_attribute_docs_match_code.py",
    "tests/04_production/test_intent_battery.py",
    "tests/06_browser/test_css_value_injection_browser.py",
