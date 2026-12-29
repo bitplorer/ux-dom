@@ -18,6 +18,7 @@
    "tests/06_browser/test_sanitizer_svg_browser.py",
    "tests/06_browser/test_tree_construction_browser.py",
    "tests/07_resilience/test_boolean_attributes.py",
+   "tests/07_resilience/test_bounded_input.py",
    "tests/07_resilience/test_entity_roundtrip.py",
    "tests/07_resilience/test_escape_param_absent.py",
    "tests/07_resilience/test_html_allowlist.py",
