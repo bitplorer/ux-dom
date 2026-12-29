@@ -36,8 +36,8 @@ def repo_root() -> Path:
 
 @pytest.fixture
 def raised_html_limits(monkeypatch: pytest.MonkeyPatch) -> None:
-    """String HTML may nest far deeper than by default, as an app can allow."""
-    limits = parse_html.HtmlLimits(open_elements=100_000)
+    """String HTML may be far larger than by default, as an app can allow."""
+    limits = parse_html.HtmlLimits(1 << 24, nodes=1 << 24, open_elements=100_000)
     monkeypatch.setattr(parse_html, "_limits", limits)
 
 

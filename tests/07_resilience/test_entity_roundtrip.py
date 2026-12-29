@@ -98,6 +98,7 @@ def test_reference_at_end_of_input_is_kept(src: str, expected: str):
     assert _flat(src) == expected
 
 
+@pytest.mark.usefixtures("raised_html_limits")
 def test_unfinished_references_tokenize_in_linear_time():
     """Untrusted input full of ``&#1a`` must not cost O(n²).
 

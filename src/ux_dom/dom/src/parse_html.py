@@ -45,8 +45,8 @@ class HtmlLimits:
 
     #: Characters of the string.
     chars: int = 1 << 20
-    #: Elements the parser makes.
-    elements: int = 50_000
+    #: Parts the parser makes: elements, texts, character references, comments.
+    nodes: int = 30_000
     #: Elements open at the same time. Browsers nest no deeper than 512 either.
     open_elements: int = 512
 
@@ -573,7 +573,7 @@ class Tree:
         self._at: dict[str, list[int]] = {key: [0] for key in _ROOT_KEYS}
         # Set by a start tag whose next token, if an LF, is dropped.
         self._drop_lf = False
-        self._limits, self._elements = _limits, 0
+        self._limits, self._nodes = _limits, 0
 
     def last(self) -> Element:
         """Return the last pointer which point to the actual tag scope."""
@@ -616,9 +616,12 @@ class Tree:
         if self._in_scope("n:p", "scope:button"):
             self._pop_to(self._pos("n:p"))
 
+    def _count_node(self) -> None:
+        self._nodes += 1
+        self._limits.check("nodes", self._nodes)
+
     def _insert(self, kind, name: str, attrs, namespace: str = "html") -> Element:
-        self._elements += 1
-        self._limits.check("elements", self._elements)
+        self._count_node()
         parent = self.stack[-1]
         if parent.depth >= MAX_TREE_DEPTH:
             parent = T.cast(Element, parent.parent)
@@ -820,6 +823,7 @@ class Tree:
                     return
             if not data:
                 return
+        self._count_node()
         top = self.last()
         item = klass(data)
         top.append(item)

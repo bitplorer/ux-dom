@@ -21,14 +21,14 @@ from ux_dom.response import (
 
 OF_SIZE = {
     "chars": lambda n: "x" * n,
-    "elements": lambda n: "<p>x" * n,
+    "nodes": lambda n: "<p>" * (n - 1) + "x",
     "open_elements": lambda n: "<b>" * n + "x",
 }
 
 
 @pytest.fixture(autouse=True)
 def _own_limits(monkeypatch):
-    monkeypatch.setattr(parse_html, "_limits", HtmlLimits(elements=600))
+    monkeypatch.setattr(parse_html, "_limits", HtmlLimits(nodes=600))
 
 
 @pytest.mark.parametrize("name", sorted(OF_SIZE))
@@ -39,11 +39,17 @@ def test_a_string_over_a_limit_is_refused(name):
         sanitize_html(OF_SIZE[name](limit + 1))
 
 
+@pytest.mark.parametrize("part", ["<", "&", "&amp;", "&#38;", "<!-- -->", "<br>", "</p>"])
+def test_every_part_of_a_string_counts(part):
+    with pytest.raises(HtmlTooLarge, match="nodes="):
+        sanitize_html(part * 601)
+
+
 def test_the_app_raises_a_limit_in_one_place():
     configure_html_limits(chars=20)
     with pytest.raises(HtmlTooLarge):
         sanitize_html("<p>more than twenty</p>")
-    assert configure_html_limits(chars=30) == HtmlLimits(chars=30, elements=600)
+    assert configure_html_limits(chars=30) == HtmlLimits(chars=30, nodes=600)
     assert "twenty" in sanitize_html("<p>more than twenty</p>")
 
 
@@ -63,7 +69,7 @@ def test_every_way_in_has_the_limits(use):
 
 
 def test_a_stream_is_as_long_as_it_likes():
-    configure_html_limits(chars=100, elements=5, open_elements=2)
+    configure_html_limits(chars=100, nodes=5, open_elements=2)
 
     async def chunks():
         for _ in range(200):
@@ -76,7 +82,7 @@ def test_a_stream_is_as_long_as_it_likes():
 
 
 def test_trees_and_trusted_markup_have_no_limit():
-    configure_html_limits(chars=5, elements=1, open_elements=1)
+    configure_html_limits(chars=5, nodes=1, open_elements=1)
     assert str(div(div(div("long text")), raw("<p><b>trusted</b></p>"))).count("<div>") == 3
 
 

@@ -115,19 +115,20 @@ because a page wrapped in one element is held whole: the largest ux-compose
 app page measured holds 66,606 characters, more than 64 KiB (#124).
 **Limits.** One HTML string (`sanitize_html`, `defHTML`, `Fragment("<p>")`,
 `HTMLElement`, Markdown, `srcdoc`), or one piece of a stream, may hold 1,048,576
-characters, 50,000 elements and 512 open elements. Over a limit it raises
+characters, 30,000 nodes (elements, texts, character references and comments)
+and 512 open elements. Over a limit it raises
 `HtmlTooLarge` and is not cut short. The largest strings we measured, two
 changelogs as HTML and all example components on one page, hold 138,000
-characters, 2,500 elements and 7 open ones. An app that needs more raises a
+characters, 7,700 nodes and 7 open elements. An app that needs more raises a
 limit once at startup:
 
 ```python
 from ux_dom.response import configure_html_limits
 
-configure_html_limits(chars=4_000_000, elements=200_000)
+configure_html_limits(chars=4_000_000, nodes=200_000)
 ```
 
-The time grows with the elements. Above 512 open elements it can grow much
+The time grows with the nodes. Above 512 open elements it can grow much
 faster than the text, so raise `open_elements` only for HTML of your own. The
 limits do not apply to trees, `raw()` and `Markup`. For a stream, raise
 `max_chars` of `sanitize_html_stream` as well.
