@@ -73,3 +73,9 @@ def test_render_that_returns_none_raises(base):
 def test_attributes_without_a_tag_raise(base, shape):
     with pytest.raises(TypeError, match="Shown.*on a tag that render"):
         _component(base, shape).__render__()
+
+
+@pytest.mark.parametrize("base", [Component, ReactiveComponent])
+def test_the_live_children_of_another_tag_are_all_painted(base):
+    shown = _component(base, lambda: div(span("a"), span("b"), span("c"), span("d")).children)
+    assert shown.__render__(pretty=False) == "<span>a</span><span>b</span><span>c</span><span>d</span>"
