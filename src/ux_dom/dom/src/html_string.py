@@ -637,6 +637,10 @@ def _reference_text(token: Char | Entity) -> str:
 _SAFE_ATTR_NAME = re.compile(r"[a-z][a-z0-9_.:-]*")
 
 
+# ``data-*`` names that make the browser call the server.
+_CALLING_DATA_ATTRS = ("data-hx-", "data-sse-", "data-ws-", "data-channel-")
+
+
 def _attr_kept(tag: str, key: str, value) -> bool:
     kl = _norm_attr_name(key)
     if not kl or kl == "srcdoc" or not _SAFE_ATTR_NAME.fullmatch(kl):
@@ -655,8 +659,7 @@ def _attr_kept(tag: str, key: str, value) -> bool:
         or kl in _TAG_ATTRS.get(tag, frozenset())
         or (tag in _SVG_TAGS and kl in _SVG_ATTRS)
         or kl.startswith("aria-")
-        # ``data-hx-*`` and ``data-channel-*`` make the browser call the server.
-        or (kl.startswith("data-") and not kl.startswith(("data-hx-", "data-channel-")))
+        or (kl.startswith("data-") and not kl.startswith(_CALLING_DATA_ATTRS))
     )
     if not allowed:
         return False

@@ -308,11 +308,12 @@ def test_review_payload_is_inert(payload):
 
 
 @pytest.mark.parametrize("tag", ["button", "form", "div", "svg", "x-card"])
-@pytest.mark.parametrize("name", ["action", "args", "cap", "id", "on", "any-new-name"])
+@pytest.mark.parametrize("name", ["channel-action", "channel-args", "channel-cap", "channel-id", "channel-any-new-name",
+             "sse-connect", "sse-swap", "ws-connect", "ws-send"])
 @pytest.mark.parametrize("document", [False, True])
-def test_channel_names_come_from_trees_only(tag, name, document):
-    written = f"<{tag} DATA-channel-{name}='v' data-a='1'>t</{tag}>"
+def test_names_that_call_the_app_come_from_trees_only(tag, name, document):
+    written = f"<{tag} DATA-{name}='v' data-a='1'>t</{tag}>"
     (node,) = defHTML(written, document=document, allow_custom_elements=["x-*"])
     assert node.attributes == {"data-a": "1"}
-    assert f'data-channel-{name}="v"' in str(div(**{f"data-channel-{name}": "v"}))
-    assert f"data-channel-{name}" in to_fragment(Markup(written.lower()))
+    assert f'data-{name}="v"' in str(div(**{f"data-{name}": "v"}))
+    assert f"data-{name}" in to_fragment(Markup(written.lower()))
