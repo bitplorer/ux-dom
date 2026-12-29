@@ -7,6 +7,8 @@ Strings stay HTML. The same sanitizer serves ``defHTML``, ``srcdoc``, and
 
 from __future__ import annotations
 
+import itertools
+import re
 from html.parser import HTMLParser
 
 import pytest
@@ -303,3 +305,19 @@ def test_srcdoc_and_to_fragment_share_the_sanitizer():
 def test_review_payload_is_inert(payload):
     out = _render(payload)
     assert _live_bits(out) == [], (payload, out)
+
+
+@pytest.mark.parametrize("before", ["", "_", "__", "___", "-", ":", "@", "x-"])
+def test_a_kept_attribute_name_is_written_as_checked(before):
+    for tag, name, after in itertools.product(
+        ["div", "svg", "x-card"],
+        ["title", "id", "data-a", "data-a-b", "aria-label"],
+        ["", "_", "__", "--a", "_a", "-dot-a"],
+    ):
+        key = before + name + after
+        html = f'<{tag} {key}="v">t</{tag}>'
+        (node,) = defHTML(html, allow_custom_elements=["x-*"])
+        kept = re.match(r"<[\w-]+([^>]*)>", str(node)).group(1)
+        assert kept in ("", f' {key}="v"')
+        if not before and (not after or "-" in name):
+            assert kept

@@ -320,6 +320,19 @@
     },
     "public": true
    },
+   "_Open": {
+    "bases": [],
+    "doc": "An open element of the parser: name, namespace (``\"text\"`` inside an HTML",
+    "kind": "class",
+    "methods": {
+     "__init__": {
+      "doc": "",
+      "kind": "function",
+      "signature": "(self, name, ns, el, below)"
+     }
+    },
+    "public": false
+   },
    "_RawTextElement": {
     "bases": [
      "html_tag"
@@ -347,11 +360,23 @@
     "public": false,
     "signature": "(text)"
    },
-   "_end_tag": {
-    "doc": "The stack after the parser reads end tag ``name`` (§13.2.6.5, §13.2.6.4.7).",
+   "_close": {
+    "doc": "The states after ``node`` ended, with its end tag if it writes one.",
     "kind": "function",
     "public": false,
-    "signature": "(stack, name)"
+    "signature": "(states, node, name)"
+   },
+   "_down_to": {
+    "doc": "The first states from ``top`` down for which ``stop`` holds, or the",
+    "kind": "function",
+    "public": false,
+    "signature": "(top, stop)"
+   },
+   "_end_tag": {
+    "doc": "The states after the parser reads end tag ``name`` (§13.2.6.5, §13.2.6.4.7).",
+    "kind": "function",
+    "public": false,
+    "signature": "(top, name)"
    },
    "_end_tag_written": {
     "doc": "False if ``node`` writes no end tag, or #91 escapes it: a ``title`` /",
@@ -363,25 +388,31 @@
     "doc": "",
     "kind": "function",
     "public": false,
-    "signature": "(entry)"
+    "signature": "(top)"
    },
    "_feed": {
     "doc": "The parser states after the tags ``node`` writes.",
     "kind": "function",
     "public": false,
-    "signature": "(stacks, node, seen=frozenset())"
+    "signature": "(states, node, seen=frozenset())"
+   },
+   "_find_end": {
+    "doc": "",
+    "kind": "function",
+    "public": false,
+    "signature": "(top, name)"
    },
    "_finish": {
     "doc": "``_feed`` that resumes the replay of a node already on a render path.",
     "kind": "function",
     "public": false,
-    "signature": "(stacks, node, memo)"
+    "signature": "(states, node, memo)"
    },
    "_foreign_open": {
     "doc": "",
     "kind": "function",
     "public": false,
-    "signature": "(stacks)"
+    "signature": "(states)"
    },
    "_html_encoding": {
     "doc": "",
@@ -405,31 +436,37 @@
     "doc": "The parser states after ``children``. Earlier siblings matter only",
     "kind": "function",
     "public": false,
-    "signature": "(stacks, children, memo)"
+    "signature": "(states, children, memo)"
    },
    "_settle": {
-    "doc": "Distinct parser states, each with the state in which the HTML elements",
+    "doc": "The states, each with the state in which the HTML elements on top were",
     "kind": "function",
     "public": false,
-    "signature": "(stacks)"
+    "signature": "(states)"
    },
    "_special": {
     "doc": "",
     "kind": "function",
     "public": false,
-    "signature": "(entry)"
+    "signature": "(top)"
    },
    "_start_tag": {
-    "doc": "``(namespace, stack)`` after the parser reads the start tag of ``el``.",
+    "doc": "``{namespace: states}`` after the parser reads the start tag of ``el``.",
     "kind": "function",
     "public": false,
-    "signature": "(stack, name, el)"
+    "signature": "(states, name, el)"
    },
    "_states_before": {
     "doc": "The parser states before ``child``, whose parent's record is ``rec``.",
     "kind": "function",
     "public": false,
     "signature": "(rec, child, memo)"
+   },
+   "_union": {
+    "doc": "",
+    "kind": "function",
+    "public": false,
+    "signature": "(groups)"
    },
    "a": {
     "bases": [
