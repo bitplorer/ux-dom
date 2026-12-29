@@ -40,7 +40,7 @@ marko = ">=2.0,<3"
 typer = ">=0.12,<1"
 # ux_dom.elements validates fields with ux-valio. Pinned to an exact commit
 # (ADR 0004 lockstep); bump the SHA with the ux-valio change it needs.
-ux-valio = { git = "https://github.com/bitplorer/ux-valio.git", rev = "4982d80c92413e8409a15b279c12c9b8b371a41b" }
+ux-valio = { git = "https://github.com/bitplorer/ux-valio.git", rev = "6c4987b34c6378bb34b5c43c7110686973bd4e88" }
 
 # Optional runtime extra: fastapi brings starlette, which ux_dom.response.starlette
 # imports, and plugins.safe_static.install_safe_static imports when called.
