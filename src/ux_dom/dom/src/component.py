@@ -202,8 +202,14 @@ class Component(extension.Tags):
         # super(Component, self).__init__()
 
         if child is not self:
+            children = list(_flat([child]))
+            if any(isinstance(part, dict) for part in children):
+                raise TypeError(
+                    f"{type(self).__name__}.render() returned a dict of attributes, but a component "
+                    "has no tag of its own. Put them on a tag that render() returns"
+                )
             # Internal attach: a subclass method named ``add`` must not intercept init.
-            Component._add(self, child)
+            Component._add(self, *children)
 
         self._entry = child if isinstance(child, dom_tag) else self
 

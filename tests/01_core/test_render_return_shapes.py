@@ -57,3 +57,19 @@ def test_render_may_return(base, name):
 def test_render_that_returns_none_raises(base):
     with pytest.raises(ValueError, match="must return a value"):
         _component(base, lambda: None).__render__()
+
+@pytest.mark.parametrize("base", [Component, ReactiveComponent])
+@pytest.mark.parametrize(
+    "shape",
+    [
+        lambda: {"class": "g"},
+        lambda: [{"class": "g"}],
+        lambda: [span("t"), {"class": "g"}],
+        lambda: ["t", [{"class": "g"}]],
+        lambda: (part for part in (span("t"), {"class": "g"})),
+    ],
+    ids=["alone", "list of one", "longer list", "nested list", "generator"],
+)
+def test_attributes_without_a_tag_raise(base, shape):
+    with pytest.raises(TypeError, match="Shown.*on a tag that render"):
+        _component(base, shape).__render__()
