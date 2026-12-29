@@ -93,7 +93,7 @@ is internal and may move; these four names are the supported path.
 | `sanitize_html_stream` | fn | Sync or async iterable of `str` chunks → iterator of the same kind. Joined, the pieces equal `sanitize_html` of the joined chunks, wherever the chunks are split. A `Markup` chunk is verbatim and ends the fragment before it. |
 | `HtmlTooLarge` | exc | `ValueError`: string HTML is over a limit. Nothing of it is used. |
 | `configure_html_limits` | fn | Changes the limits of the process at startup, such as `configure_html_limits(chars=4_000_000)`. Returns the effective `HtmlLimits`. |
-| `HtmlLimits` | class | The limits: `chars`, `elements`, `open_elements`. |
+| `HtmlLimits` | class | The limits: `chars`, `nodes`, `open_elements`. |
 | `HtmlStreamOverflow` | exc | `HtmlTooLarge`: more than `max_chars` characters arrived without a safe boundary. The held text is not emitted. |
 | `MAX_BUFFER_CHARS` | const | Default `max_chars`: `1 << 20` characters. |
 
