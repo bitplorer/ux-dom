@@ -5,11 +5,13 @@ from __future__ import annotations
 import html
 import random
 import re
+from html.parser import HTMLParser
 
 import pytest
 
 from ux_dom.dom.src.component import Fragment
 from ux_dom.dom.src.html_string import defHTML
+from ux_dom.dom.src.parse_html import tokenize_html
 
 
 def _plain(out: str) -> str:
@@ -98,29 +100,35 @@ def test_reference_at_end_of_input_is_kept(src: str, expected: str):
     assert _flat(src) == expected
 
 
-@pytest.mark.usefixtures("raised_html_limits")
-def test_unfinished_references_tokenize_in_linear_time():
+@pytest.mark.parametrize(
+    "shape",
+    [
+        lambda n: "&#1a" * n,
+        lambda n: '<p title="<style>">x</p>' + "&#1a" * n,
+        lambda n: '<style a="' * n + "&#1a",
+    ],
+    ids=["references", "after a style in a value", "unclosed style tags"],
+)
+def test_unfinished_references_are_read_in_linear_work(shape, monkeypatch):
     """Untrusted input full of ``&#1a`` must not cost O(n²).
 
     The stdlib parser holds the rest of the input at every unfinished
-    numeric reference; finishing them one at a time re-read that tail each
-    time (1 MB took ~15 s). Finished references are the yardstick.
+    numeric reference; finishing them one at a time reads that tail again
+    each time. Counted are the characters each pass of the parser gets.
     """
-    import time
+    read = []
+    goahead = HTMLParser.goahead
 
-    from ux_dom.dom.src.parse_html import tokenize_html
+    def counted(self, end):
+        read.append(len(self.rawdata))
+        return goahead(self, end)
 
-    def seconds(src: str) -> float:
-        start = time.perf_counter()
-        tokenize_html(src)
-        return time.perf_counter() - start
+    monkeypatch.setattr(HTMLParser, "goahead", counted)
 
-    n = 200_000
-    finished = seconds("&#1;a" * n)
-    for src in (
-        "&#1a" * n,
-        '<p title="<style>">x</p>' + "&#1a" * n,
-        '<style a="' * n + "&#1a",
-    ):
-        unfinished = seconds(src)
-        assert unfinished < 2 * finished + 0.5, (src[:24], unfinished, finished)
+    def work(n):
+        read.clear()
+        tokenize_html(shape(n))
+        return sum(read)
+
+    small, large = work(1_000), work(2_000)
+    assert large <= 2.1 * small, (small, large)  # quadratic is 4x

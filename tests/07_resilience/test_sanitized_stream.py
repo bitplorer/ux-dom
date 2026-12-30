@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import asyncio
 import random
-import time
 from html.parser import HTMLParser
 
 import pytest
@@ -244,15 +243,3 @@ def test_parser_work_is_linear(shape, monkeypatch):
     monkeypatch.setattr(HTMLParser, "goahead", counted)
     assert _stream(list(text), max_chars=len(text)) == whole
     assert sum(work) <= 4 * len(text), (shape, sum(work), len(text))
-
-
-@pytest.mark.parametrize("shape", ["elements", "long comment", "unclosed comment"])
-def test_time_grows_linearly(shape):
-    def seconds(n):
-        text = SHAPES[shape](n)
-        start = time.perf_counter()
-        _stream(list(text), max_chars=len(text))
-        return time.perf_counter() - start
-
-    small, large = seconds(10_000), seconds(40_000)
-    assert large < 8 * small + 0.5, (shape, small, large)  # quadratic is 16x
