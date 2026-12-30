@@ -4,7 +4,7 @@ Packaged static — **one copy**: the installed library in site-packages.
 
 First principle
 ---------------
-If ``pip install ux-channel`` (or ux_dom) put JS in the package, **do not copy**
+If an installed package (ux-channel, ux-dom) brings JS, **do not copy**
 it into ``assets/``. Dual copies cause version skew and wasted build steps.
 
 ux-channel pattern (gold standard)::
@@ -22,6 +22,11 @@ from typing import Any, Literal, Mapping, Sequence
 
 
 Inject = Literal["head", "body", "none"]
+
+UX_CHANNEL_INSTALL = (
+    'pip install "ux-channel[asgi] @ '
+    'git+https://github.com/bitplorer/ux-channel.git#subdirectory=python"'
+)
 
 
 @dataclass(frozen=True)
