@@ -14,7 +14,8 @@
   "MarkupSafe": {
    "hard_coupling": [],
    "importing_modules": [
-    "ux_dom.dom.src.ext"
+    "ux_dom.dom.src.ext",
+    "ux_dom.dom.src.jinjatags"
    ],
    "port_candidates": []
   },

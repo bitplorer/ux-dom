@@ -701,6 +701,26 @@ def _is_animation_tag(tag):
     return str(tag).rsplit(":", 1)[-1].lower() in _ANIMATION_TAGS
 
 
+_URL_CHECKED = URL_ATTRIBUTES | SAME_ORIGIN_URL_ATTRIBUTES | _SRCSET_ATTRIBUTES | {"style"}
+
+
+def template_filter(attribute, tag=""):
+    """The name of the ``render_jinja`` filter that runs ``safe_attr_value`` on
+    what a template writes into ``attribute``; ``""`` if it is not checked."""
+    name = str(attribute).lower()
+    if name in _URL_CHECKED or name in _ANIMATION_VALUE_ATTRIBUTES and _is_animation_tag(tag):
+        return "ux_dom_" + name.replace("-", "_").replace(":", "_")
+    return ""
+
+
+#: Filter name -> the ``attribute`` and ``tag`` it checks for.
+TEMPLATE_FILTERS = {
+    template_filter(name, tag): (name, tag)
+    for names, tag in ((_ANIMATION_VALUE_ATTRIBUTES, "animate"), (_URL_CHECKED, ""))
+    for name in names
+}
+
+
 def _srcdoc_value(value):
     """Sanitize string srcdoc with the HTML-string allowlist.
 

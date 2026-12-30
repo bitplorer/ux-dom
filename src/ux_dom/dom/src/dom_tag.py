@@ -121,6 +121,17 @@ def _export_value(value, make, raw_text=False):
     return _for_export(text, raw_text=raw_text)
 
 
+def _export_attr(attribute, value, tag, make):
+    """``make(value)`` for an attribute. A template value of a checked attribute
+    gets the filter that checks what the template writes there."""
+    if isinstance(value, dom_tag) and _EXPORT_TEXT.get() is not None:
+        checked = template_filter(attribute, tag)
+        if checked:
+            text = escape(str(value), True)
+            return "{%% filter %s %%}%s{%% endfilter %%}" % (checked, text)
+    return _export_value(value, make)
+
+
 _SURROGATE = re.compile("[\ud800-\udfff]")
 
 
@@ -980,8 +991,10 @@ class dom_tag(object):
                 attribute = checked_attr_name(attribute)
                 if value is True and attribute.lower() in self.boolean_attributes:
                     value = attribute
-                text = _export_value(
+                text = _export_attr(
+                    attribute,
                     value,
+                    name,
                     lambda v: escape(str(safe_attr_value(attribute, v, name)), True),
                 )
                 sb.append(' %s="%s"' % (_for_export(attribute), text))
@@ -1136,6 +1149,7 @@ from ux_dom.dom.src.utils.dom_util import (
     checked_tag_name,
     escape,
     safe_attr_value,
+    template_filter,
     true_false_words,
 )
 
