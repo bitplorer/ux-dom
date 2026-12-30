@@ -23,12 +23,15 @@ import subprocess
 import unittest
 from pathlib import Path
 
+import pytest
+
 from ux_dom.dom.src.html_string import _ALLOWED_TAGS
 from ux_dom.dom.src.parse_html import tokenize_html
 from ux_dom.response import sanitize_html
 
 from browser_gate import NODE, require_browser
 
+pytestmark = pytest.mark.usefixtures("raised_html_limits")  # deep strings in the corpus
 ROOT = Path(__file__).resolve().parents[2]
 TREE = ROOT / "tests" / "browser" / "dom_tree_harness.mjs"
 ROUNDTRIP = ROOT / "tests" / "browser" / "parse_roundtrip_harness.mjs"

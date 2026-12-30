@@ -31,6 +31,7 @@
    "tests/07_resilience/test_py2_residue_absent.py",
    "tests/07_resilience/test_raw_string_sinks.py",
    "tests/07_resilience/test_svg_animation_urls.py",
+   "tests/07_resilience/test_template_urls.py",
    "tests/07_resilience/test_true_false_attributes.py",
    "tests/07_resilience/test_xhtml_mode_absent.py"
   ],
@@ -78,6 +79,7 @@
      "copy",
      "functools",
      "numbers",
+     "re",
      "typing"
     ]
    },
@@ -109,6 +111,39 @@
     "kind": "function",
     "public": false,
     "signature": "()"
+   },
+   "_encodable": {
+    "doc": "``text`` as UTF-8 can carry it: a lone surrogate is U+FFFD, as in a browser.",
+    "kind": "function",
+    "public": false,
+    "signature": "(text)"
+   },
+   "_export_attr": {
+    "doc": "``make(value)`` for an attribute. A template value of a checked attribute",
+    "kind": "function",
+    "public": false,
+    "signature": "(attribute, value, tag, make)"
+   },
+   "_export_text": {
+    "decorators": [
+     "contextmanager"
+    ],
+    "doc": "",
+    "kind": "function",
+    "public": false,
+    "signature": "(change)"
+   },
+   "_export_value": {
+    "doc": "``make(value)`` as data. A tag (``href=Var(\"link\")``) has exported its own text.",
+    "kind": "function",
+    "public": false,
+    "signature": "(value, make, raw_text=False)"
+   },
+   "_for_export": {
+    "doc": "",
+    "kind": "function",
+    "public": false,
+    "signature": "(text, live=False, raw_text=False)"
    },
    "_get_with_stack": {
     "doc": "Stack for the current Context; create a **new** list only when needed.",
@@ -386,7 +421,7 @@
       "signature": "(self, indent_level, indent_str, pretty, _seen=None)"
      },
      "add": {
-      "doc": "Add child tags / strings / attr dicts. Public alias of :meth:`_add`.",
+      "doc": "Add child tags / strings. Public alias of :meth:`_add`.",
       "kind": "function",
       "signature": "(self, *args)"
      },

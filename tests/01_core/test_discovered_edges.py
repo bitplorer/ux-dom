@@ -41,13 +41,9 @@ class TestAttrDialectConventions(unittest.TestCase):
 
 
 class TestAddEdges(unittest.TestCase):
-    def test_add_dict_and_generator(self):
+    def test_add_generator(self):
         d = div()
-        d.add({"data-x": "1", "cls": "z"})
         d.add(span(str(i)) for i in range(3))
-        h = d.__render__(pretty=False)
-        self.assertIn("data-x", h)
-        self.assertIn('class="z"', h)
         self.assertEqual(len(d.get(span)), 3)
 
 

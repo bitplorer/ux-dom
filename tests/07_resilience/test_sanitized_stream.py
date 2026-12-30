@@ -29,6 +29,7 @@ from ux_dom.response import (
 
 from sanitizer_corpus import TOKENS, corpus
 
+pytestmark = pytest.mark.usefixtures("raised_html_limits")  # deep strings in the corpus
 CORPUS = corpus()
 SEEDS = range(1, 13)
 

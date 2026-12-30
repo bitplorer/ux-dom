@@ -6,7 +6,9 @@
    "tests/06_browser/test_comment_end_browser.py",
    "tests/06_browser/test_sanitized_stream_browser.py",
    "tests/06_browser/test_tree_construction_browser.py",
+   "tests/07_resilience/test_bounded_input.py",
    "tests/07_resilience/test_comment_end.py",
+   "tests/07_resilience/test_html_limits.py",
    "tests/07_resilience/test_html_tree_construction.py",
    "tests/07_resilience/test_sanitized_stream.py"
   ],
@@ -44,15 +46,18 @@
   "layer": "integrations",
   "path": "src/ux_dom/response/sanitize.py",
   "public": [
+   "HtmlLimits",
    "HtmlStreamOverflow",
+   "HtmlTooLarge",
    "MAX_BUFFER_CHARS",
+   "configure_html_limits",
    "sanitize_html",
    "sanitize_html_stream"
   ],
   "symbols": {
    "HtmlStreamOverflow": {
     "bases": [
-     "ValueError"
+     "HtmlTooLarge"
     ],
     "doc": "A stream held more than ``max_chars`` characters without a safe boundary.",
     "kind": "class",

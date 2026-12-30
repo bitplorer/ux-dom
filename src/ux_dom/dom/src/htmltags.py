@@ -435,100 +435,164 @@ def _html_encoding(node, every=True):
     )
 
 
+class _Open:
+    """An open element of the parser: name, namespace (``"text"`` inside an HTML
+    text body) and the elements that may be the current node below it.
+
+    A parser state is its top ``_Open`` (``None``: the document). States share
+    what is below them, so an element adds a few objects, not one stack per
+    combination of early closes. It never changes, so what the parser finds
+    below it is kept and not searched again for every later sibling.
+    """
+
+    __slots__ = ("name", "ns", "el", "below", "foreign", "run", "early", "ends")
+
+    def __init__(self, name, ns, el, below):
+        self.name, self.ns, self.el, self.below = name, ns, el, below
+        self.foreign = ns != "html" or any(b and b.foreign for b in below)
+        #: The foreign elements right below a run of HTML elements, and those
+        #: of them that ``_settle`` adds.
+        self.run = self.early = ()
+        self.ends: dict = {}  # ``_end_tag`` by name
+        if ns == "html":
+            open_below = [b for b in below if b is not None]
+            self.run = _union([(b,) if b.ns != "html" else b.run for b in open_below])
+            self.early = (
+                self.run
+                if name in _MAY_CLOSE_EARLY
+                else _union([b.early for b in open_below])
+            )
+
+
+def _union(groups):
+    if len(groups) == 1:
+        return groups[0]
+    return tuple(dict.fromkeys(top for group in groups for top in group))
+
+
 def _html_rules(top, name):
     """True if the parser handles start tag ``name`` by the HTML rules when
     ``top`` (an open element, ``None`` for the document) is the current node."""
-    if top is None or top[1] == "html":
+    if top is None or top.ns == "html":
         return True
-    top_name, ns, el = top
-    if ns == "svg":
-        return top_name in _SVG_HTML_INTEGRATION_POINTS
+    if top.ns == "svg":
+        return top.name in _SVG_HTML_INTEGRATION_POINTS
     return (
-        top_name in _MATHML_TEXT_INTEGRATION_POINTS
+        top.name in _MATHML_TEXT_INTEGRATION_POINTS
         and name not in ("mglyph", "malignmark")
-    ) or (top_name == "annotation-xml" and (name == "svg" or _html_encoding(el)))
+    ) or (top.name == "annotation-xml" and (name == "svg" or _html_encoding(top.el)))
 
 
-def _ends_breakout(entry):
+def _ends_breakout(top):
     # A breakout pops up to an HTML element or an integration point. Here an
     # ``annotation-xml`` stops it if any ``encoding`` names HTML: popping
     # less keeps more of the tree foreign.
-    name, ns, el = entry
-    if ns == "svg":
-        return name in _SVG_HTML_INTEGRATION_POINTS
-    if ns == "math":
-        return name in _MATHML_TEXT_INTEGRATION_POINTS or (
-            name == "annotation-xml" and _html_encoding(el, every=False)
+    if top.ns == "svg":
+        return top.name in _SVG_HTML_INTEGRATION_POINTS
+    if top.ns == "math":
+        return top.name in _MATHML_TEXT_INTEGRATION_POINTS or (
+            top.name == "annotation-xml" and _html_encoding(top.el, every=False)
         )
     return True
 
 
-def _special(entry):
+def _special(top):
     # Where an HTML end tag stops looking for its element. Every HTML element
     # counts: the walk then pops less, and ``_settle`` covers the rest.
-    name, ns, _ = entry
-    if ns == "svg":
-        return name in _SVG_HTML_INTEGRATION_POINTS
-    return ns == "html" or name in _MATHML_SPECIAL
+    if top.ns == "svg":
+        return top.name in _SVG_HTML_INTEGRATION_POINTS
+    return top.ns == "html" or top.name in _MATHML_SPECIAL
 
 
-def _start_tag(stack, name, el):
-    """``(namespace, stack)`` after the parser reads the start tag of ``el``.
-
-    ``stack`` is a tuple of open ``(name, namespace, element)`` entries.
-    """
-    top = stack[-1] if stack else None
-    if top is not None and top[1] == "text":
-        return "html", stack  # inside an HTML text body: not a tag
-    if _html_rules(top, name):
-        ns = name if name in ("svg", "math") else "html"
-    elif name in _BREAKOUT_ELEMENTS or (
-        name == "font"
-        and any(k in _FONT_BREAKOUT_ATTRS for k, _ in _attr_names(el))
-    ):
-        while stack and not _ends_breakout(stack[-1]):
-            stack = stack[:-1]
-        ns = "html"
-    else:
-        ns = top[1]
-    # A tag that writes no end tag stays open in foreign content.
-    if ns == "html" and name in _TEXT_BODY_ELEMENTS:
-        # The tokenizer reads text up to the next ``</name``.
-        stack += ((name, "text", el),)
-    elif not el.is_single or ns != "html":
-        stack += ((name, ns, el),)
-    return ns, stack
+def _down_to(top, stop):
+    """The first states from ``top`` down for which ``stop`` holds, or the
+    document (``None``)."""
+    out, seen, todo = [], set(), [top]
+    while todo:
+        state = todo.pop()
+        if state in seen:
+            continue
+        seen.add(state)
+        if state is None or stop(state):
+            out.append(state)
+        else:
+            todo.extend(reversed(state.below))
+    return out
 
 
-def _end_tag(stack, name):
-    """The stack after the parser reads end tag ``name`` (§13.2.6.5, §13.2.6.4.7).
+def _start_tag(states, name, el):
+    """``{namespace: states}`` after the parser reads the start tag of ``el``."""
+    below: dict = {}
+    text = []  # inside an HTML text body: not a tag
+    for top in states:
+        if top is not None and top.ns == "text":
+            text.append(top)
+        elif _html_rules(top, name):
+            ns = name if name in ("svg", "math") else "html"
+            below.setdefault(ns, {})[top] = None
+        elif name in _BREAKOUT_ELEMENTS or (
+            name == "font"
+            and any(k in _FONT_BREAKOUT_ATTRS for k, _ in _attr_names(el))
+        ):
+            popped = dict.fromkeys(_down_to(top, _ends_breakout))
+            below.setdefault("html", {}).update(popped)
+        else:
+            below.setdefault(top.ns, {})[top] = None
+    out = {}
+    for ns, tops in below.items():
+        if ns == "html" and name in _TEXT_BODY_ELEMENTS:
+            # The tokenizer reads text up to the next ``</name``.
+            out[ns] = [_Open(name, "text", el, tuple(tops))]
+        elif ns == "html" and el.is_single:
+            out[ns] = list(tops)
+        else:  # a tag that writes no end tag stays open in foreign content
+            out[ns] = [_Open(name, ns, el, tuple(tops))]
+    if text:
+        out["html"] = text + out.get("html", [])
+    return out
+
+
+def _end_tag(top, name):
+    """The states after the parser reads end tag ``name`` (§13.2.6.5, §13.2.6.4.7).
 
     An end tag whose element the parser already popped still matches by name:
     in foreign content it pops the nearest open foreign element of that name.
+    Where only some of the states below ``top`` hold the element, ``top`` stays
+    as well: one state too many can only make the answer foreign.
     """
-    if stack and stack[-1][1] == "text":
-        return stack[:-1] if stack[-1][0] == name else stack
-    if stack and stack[-1][1] != "html":
+    if top is None:
+        return [None]
+    if name not in top.ends:
+        top.ends[name] = _find_end(top, name)
+    return top.ends[name]
+
+
+def _find_end(top, name):
+    if top.ns == "text":
+        return list(top.below) if top.name == name else [top]
+    out: dict = {}
+    tops = [top]
+    if top.ns != "html":
         if name in ("br", "p"):  # a breakout, like their start tags
-            while stack and not _ends_breakout(stack[-1]):
-                stack = stack[:-1]
+            tops = _down_to(top, _ends_breakout)
         else:
-            for i in range(len(stack) - 1, -1, -1):
-                if stack[i][1] == "html":
-                    break
-                if stack[i][0] == name:
-                    return stack[:i]
-    if name == "template":
-        for i in range(len(stack) - 1, -1, -1):
-            if stack[i][:2] == ("template", "html"):
-                return stack[:i]
-        return stack
-    for i in range(len(stack) - 1, -1, -1):
-        if stack[i][:2] == (name, "html"):
-            return stack[:i]
-        if _special(stack[i]):
-            break
-    return stack
+            ends = _down_to(top, lambda s: s.ns == "html" or s.name == name)
+            for end in ends:
+                if end is not None and end.ns != "html":
+                    out.update(dict.fromkeys(end.below))
+            if all(end is not None and end.ns != "html" for end in ends):
+                return list(out)
+    for state in tops:
+        for end in _down_to(
+            state,
+            lambda s: (s.name, s.ns) == (name, "html")
+            or (name != "template" and _special(s)),
+        ):
+            if end is not None and (end.name, end.ns) == (name, "html"):
+                out.update(dict.fromkeys(end.below))
+            else:
+                out[state] = None
+    return list(out)
 
 
 def _end_tag_written(node, name):
@@ -547,87 +611,84 @@ def _end_tag_written(node, name):
     return True
 
 
-def _settle(stacks):
-    """Distinct parser states, each with the state in which the HTML elements
-    on top were already closed by the parser (a ``<div>`` closes a ``<p>``, an
-    ``<a>`` closes an ``<a>``, ``<img>`` is void …) back to the integration
-    point below them. The tree does not say which, so both count. A run of
-    elements none of which ``_MAY_CLOSE_EARLY`` names is still open."""
-    out, seen = [], set()
-    for stack in stacks:
-        i = len(stack)
-        while i and stack[i - 1][1] == "html":
-            i -= 1
-        early = any(name in _MAY_CLOSE_EARLY for name, _, _ in stack[i:])
-        for s in (stack, stack[:i]) if 0 < i < len(stack) and early else (stack,):
-            key = tuple((id(el), ns) for _, ns, el in s)
-            if key not in seen:
-                seen.add(key)
-                out.append(s)
-    return out
+def _settle(states):
+    """The states, each with the state in which the HTML elements on top were
+    already closed by the parser (a ``<div>`` closes a ``<p>``, an ``<a>``
+    closes an ``<a>``, ``<img>`` is void …) back to the integration point below
+    them. The tree does not say which, so both count. A run of elements none of
+    which ``_MAY_CLOSE_EARLY`` names is still open."""
+    out = dict.fromkeys(states)
+    for top in states:
+        if top is not None:
+            out.update(dict.fromkeys(top.early))
+    return list(out)
 
 
-def _feed(stacks, node, seen=frozenset()):
+def _feed(states, node, seen=frozenset()):
     """The parser states after the tags ``node`` writes."""
     if not isinstance(node, extension.Tags) or node.left_delimiter != "<":
-        return stacks  # text, raw(), lazy, comments, template syntax: no tags
+        return states  # text, raw(), lazy, comments, template syntax: no tags
     if id(node) in seen:
-        return stacks
+        return states
     seen = seen | {id(node)}
     name = _element_name(node)
     if name is None:  # a tag-less wrapper renders its children in place
         for child in node.children:
-            stacks = _feed(stacks, child, seen)
-        return stacks
-    out = []
-    for stack in stacks:
-        ns, stack = _start_tag(stack, name, node)
-        inner = _settle([stack])
-        # Raw text / RCDATA / RAWTEXT bodies and the CDATA of a foreign
-        # style / script hold no tags.
-        if not (
+            states = _feed(states, child, seen)
+        return states
+    # Raw text / RCDATA / RAWTEXT bodies and the CDATA of a foreign
+    # style / script hold no tags.
+    text, inner = [], []
+    for ns, opened in _start_tag(states, name, node).items():
+        no_tags = (
             name in _TEXT_BODY_ELEMENTS
             if ns == "html"
             else isinstance(node, _RawTextElement)
-        ):
-            for child in node.children:
-                inner = _feed(inner, child, seen)
-        if _end_tag_written(node, name):
-            inner = [_end_tag(s, name) for s in inner]
-        out += inner
-    return _settle(out)
+        )
+        (text if no_tags else inner).extend(opened)
+    if inner:
+        # All states go through the children at once: one walk per element.
+        inner = _settle(inner)
+        for child in node.children:
+            inner = _feed(inner, child, seen)
+    return _close(text + inner, node, name)
 
 
-def _foreign_open(stacks):
-    return any(ns != "html" for s in stacks for _, ns, _ in s)
+def _close(states, node, name):
+    """The states after ``node`` ended, with its end tag if it writes one."""
+    if name is not None and _end_tag_written(node, name):
+        states = [end for top in states for end in _end_tag(top, name)]
+    return _settle(states)
 
 
-def _replay(stacks, children, memo):
+def _foreign_open(states):
+    return any(top is not None and top.foreign for top in states)
+
+
+def _replay(states, children, memo):
     """The parser states after ``children``. Earlier siblings matter only
     while foreign content is open."""
     for child in children:
-        if _foreign_open(stacks):
-            stacks = _finish(stacks, child, memo)
-    return stacks
+        if _foreign_open(states):
+            states = _finish(states, child, memo)
+    return states
 
 
-def _finish(stacks, node, memo):
+def _finish(states, node, memo):
     """``_feed`` that resumes the replay of a node already on a render path."""
     rec = memo.get(id(node))
     name = _element_name(node)
     if (
         rec is None
         or rec[0] is not node
-        or rec[6] is not stacks
+        or rec[6] is not states
         or name in _TEXT_BODY_ELEMENTS
         or isinstance(node, _RawTextElement)
     ):
-        return _feed(stacks, node)
+        return _feed(states, node)
     out = _replay(rec[5], node.children[rec[4] :], memo)
     rec[4], rec[5] = len(node.children), out
-    if name is not None and _end_tag_written(node, name):
-        out = [_end_tag(s, name) for s in out]
-    return _settle(out)
+    return _close(out, node, name)
 
 
 def _states_before(rec, child, memo):
@@ -636,11 +697,11 @@ def _states_before(rec, child, memo):
     The record keeps a cursor over the parent's children, so a render that
     asks in document order replays each sibling once.
     """
-    node, k, stacks = rec[0], rec[4], rec[5]
+    node, k, states = rec[0], rec[4], rec[5]
     children = getattr(node, "children", ())
     j = next((i for i in range(k, len(children)) if children[i] is child), None)
     if j is not None:
-        rec[4], rec[5] = j, _replay(stacks, children[k:j], memo)
+        rec[4], rec[5] = j, _replay(states, children[k:j], memo)
         return rec[5]
     # Asked out of order, or not a child at all (``lazy`` renders one in
     # place, which sees no siblings).
@@ -677,17 +738,17 @@ def _parsed_namespace(node):
         node = parent
     for el in reversed(path):
         if rec is None:
-            stacks, namespaces = [()], ["html"]
+            states, namespaces = [None], ["html"]
         else:
-            stacks, namespaces = _states_before(rec, el, memo), rec[2]
-        base, name = stacks, _element_name(el)
+            states, namespaces = _states_before(rec, el, memo), rec[2]
+        base, name = states, _element_name(el)
         if name is not None:
-            opened = [_start_tag(s, name, el) for s in stacks]
-            namespaces = [ns for ns, _ in opened]
-            stacks = _settle([s for _, s in opened])
+            opened = _start_tag(states, name, el)
+            namespaces = list(opened)
+            states = _settle([top for tops in opened.values() for top in tops])
         # [node, parent, namespaces, states after the start tag, cursor
         #  index, states before that child, states before the start tag]
-        rec = [el, getattr(el, "parent", None), namespaces, stacks, 0, stacks, base]
+        rec = [el, getattr(el, "parent", None), namespaces, states, 0, states, base]
         memo[id(el)] = rec
     return next((ns for ns in rec[2] if ns != "html"), "html") if rec else "html"
 

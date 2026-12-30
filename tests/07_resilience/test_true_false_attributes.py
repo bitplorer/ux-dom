@@ -49,12 +49,11 @@ def test_an_attribute_with_its_own_words(name, value):
 def _every_way(name, value, text):
     want = "<div></div>" if text is None else f"<div {name}{text}></div>"
     key = name.replace("-", "_")
-    assigned, added = div(**{key: "old"}), div()
+    assigned = div(**{key: "old"})
     assigned[name] = value
-    added.add({name: value})
     with div() as inside:
         attr(**{key: value})
-    for node in (div(**{key: value}), div({name: value}), assigned, added, inside):
+    for node in (div(**{key: value}), assigned, inside):
         assert _html(node) == want
         assert asyncio.run(_streamed(node)) == want
     assert _html(svg(**{key: value})) == want.replace("div", "svg")

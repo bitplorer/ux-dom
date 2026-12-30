@@ -7,7 +7,8 @@
    "tests/02_document_plugins/test_hypermedia_surface.py",
    "tests/07_resilience/test_jinja_and_string_nonce.py",
    "tests/07_resilience/test_jinja_in_event_loop.py",
-   "tests/07_resilience/test_raw_string_sinks.py"
+   "tests/07_resilience/test_raw_string_sinks.py",
+   "tests/07_resilience/test_template_urls.py"
   ],
   "doc": "Jinja control tags (For, If, Block, ...) as ux-dom nodes for template export.",
   "exported_as": [],
@@ -30,8 +31,13 @@
     "Jinja2": [
      "jinja2.sandbox"
     ],
+    "MarkupSafe": [
+     "markupsafe"
+    ],
     "stdlib": [
-     "threading"
+     "functools",
+     "html",
+     "re"
     ]
    },
    "type_checking": {}
@@ -41,7 +47,8 @@
    "module_level": [
     "ux_dom.dom.src.dom_tag",
     "ux_dom.dom.src.ext",
-    "ux_dom.dom.src.utils"
+    "ux_dom.dom.src.utils",
+    "ux_dom.dom.src.utils.dom_util"
    ],
    "type_checking": []
   },
@@ -304,29 +311,23 @@
     },
     "public": true
    },
+   "_checked_attr": {
+    "doc": "What a template wrote into ``attribute``, with the check of a plain value.",
+    "kind": "function",
+    "public": false,
+    "signature": "(attribute, tag, text)"
+   },
+   "_export": {
+    "doc": "Text of the tree for Jinja: only ``live`` text keeps its braces.",
+    "kind": "function",
+    "public": false,
+    "signature": "(text, live, raw_text)"
+   },
    "_finish": {
     "doc": "",
     "kind": "function",
     "public": false,
     "signature": "(text)"
-   },
-   "_hide_braces": {
-    "doc": "",
-    "kind": "function",
-    "public": false,
-    "signature": "(text)"
-   },
-   "_needs_rewrite": {
-    "doc": "",
-    "kind": "function",
-    "public": false,
-    "signature": "(text)"
-   },
-   "_neutralize": {
-    "doc": "",
-    "kind": "function",
-    "public": false,
-    "signature": "(node, undo)"
    },
    "_protect": {
     "doc": "",
@@ -339,12 +340,6 @@
     "kind": "function",
     "public": false,
     "signature": "(value)"
-   },
-   "_restore": {
-    "doc": "",
-    "kind": "function",
-    "public": false,
-    "signature": "(undo)"
    },
    "render_jinja": {
     "doc": "",

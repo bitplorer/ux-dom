@@ -14,16 +14,6 @@ def _keyword(tag, name, value):
     return tag(**{name: value})
 
 
-def _dict(tag, name, value):
-    return tag({name: value})
-
-
-def _add(tag, name, value):
-    node = tag()
-    node._add({name: value})
-    return node
-
-
 def _item(tag, name, value):
     node = tag()
     node[name] = value
@@ -50,12 +40,6 @@ def _component_item(tag, name, value):
     return card
 
 
-def _component_dict(tag, name, value):
-    card = _component(tag)
-    card._add({name: value})
-    return card
-
-
 def _component_attr(tag, name, value):
     with _component(tag) as card:
         attr(**{name: value})
@@ -77,12 +61,9 @@ def _group_item(group):
 
 
 WAYS = {
-    "dict": _dict,
-    "add": _add,
     "item": _item,
     "attr": _attr,
     "component item": _component_item,
-    "component dict": _component_dict,
     "component attr": _component_attr,
     "group keyword": _group_keyword,
     "group item": _group_item(Fragment),

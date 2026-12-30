@@ -14,7 +14,9 @@
    "tests/06_browser/test_comment_end_browser.py",
    "tests/06_browser/test_sanitized_stream_browser.py",
    "tests/06_browser/test_tree_construction_browser.py",
+   "tests/07_resilience/test_bounded_input.py",
    "tests/07_resilience/test_comment_end.py",
+   "tests/07_resilience/test_html_limits.py",
    "tests/07_resilience/test_html_tree_construction.py",
    "tests/07_resilience/test_sanitized_stream.py"
   ],
@@ -47,9 +49,12 @@
   "path": "src/ux_dom/response/__init__.py",
   "public": [
    "HTMLResponse",
+   "HtmlLimits",
    "HtmlStreamOverflow",
+   "HtmlTooLarge",
    "MAX_BUFFER_CHARS",
    "StreamingResponse",
+   "configure_html_limits",
    "extract_by_id",
    "html_response",
    "is_html_renderable",

@@ -7,6 +7,8 @@ Strings stay HTML. The same sanitizer serves ``defHTML``, ``srcdoc``, and
 
 from __future__ import annotations
 
+import itertools
+import re
 from html.parser import HTMLParser
 
 import pytest
@@ -317,3 +319,19 @@ def test_names_that_call_the_app_come_from_trees_only(tag, name, document):
     assert node.attributes == {"data-a": "1"}
     assert f'data-{name}="v"' in str(div(**{f"data-{name}": "v"}))
     assert f"data-{name}" in to_fragment(Markup(written.lower()))
+
+
+@pytest.mark.parametrize("before", ["", "_", "__", "___", "-", ":", "@", "x-"])
+def test_a_kept_attribute_name_is_written_as_checked(before):
+    for tag, name, after in itertools.product(
+        ["div", "svg", "x-card"],
+        ["title", "id", "data-a", "data-a-b", "aria-label"],
+        ["", "_", "__", "--a", "_a", "-dot-a"],
+    ):
+        key = before + name + after
+        html = f'<{tag} {key}="v">t</{tag}>'
+        (node,) = defHTML(html, allow_custom_elements=["x-*"])
+        kept = re.match(r"<[\w-]+([^>]*)>", str(node)).group(1)
+        assert kept in ("", f' {key}="v"')
+        if not before and (not after or "-" in name):
+            assert kept
