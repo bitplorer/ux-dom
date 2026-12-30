@@ -16,7 +16,7 @@ Intent, Caps, Result ops, Morph state, motion IR, and the product CLI.
 
 ## Install
 
-pip install ux-dom. Import ux_dom. CLI uxdom. Python 3.14 or newer.
+pip install "ux-dom @ git+https://github.com/bitplorer/ux-dom.git". Import ux_dom. CLI uxdom. Python 3.14 or newer.
 
 ## Doors
 

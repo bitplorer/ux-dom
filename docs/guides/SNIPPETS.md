@@ -39,7 +39,7 @@ Full stack requires Python ≥ 3.14. Product create-app / build / serve live on 
 
 ```bash
 python3.14 -m venv .venv && source .venv/bin/activate
-pip install ux-dom
+pip install "ux-dom @ git+https://github.com/bitplorer/ux-dom.git"
 uxdom doctor
 ```
 

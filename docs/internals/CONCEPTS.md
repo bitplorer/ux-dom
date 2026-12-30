@@ -32,7 +32,7 @@ See [SYSTEM.md](SYSTEM.md).
 | Custom element | `uxdom add xelement Counter` |
 | UI primitive | `uxdom add ui Button` (ownable copy) |
 | Ship | `uxcompose build` · `uxcompose deploy` |
-| Live regions | `pip install ux-channel` behind ux-compose `wire/` |
+| Live regions | ux-channel behind ux-compose `wire/` |
 
 ## Non-negotiable rules
 

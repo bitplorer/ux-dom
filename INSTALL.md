@@ -27,13 +27,15 @@ python -c "from ux_dom import __version__; print(__version__)"
 |------|---------|
 | Library only | `poetry install` / `pip install -e .` |
 | FastAPI apps | `poetry install --extras fastapi` / `pip install -e ".[fastapi]"` |
-| ASGI server, Tailwind CSS | Not ux-dom extras: `pip install ux-compose` (`uxcompose serve`, `uxcompose build`) |
-| Live morph / regions | `pip install "ux-channel>=0.1.0"` (companion package) |
+| ASGI server, Tailwind CSS | Not ux-dom extras: `pip install "ux-compose[serve] @ git+https://github.com/bitplorer/ux-compose.git"` (`uxcompose serve`, `uxcompose build`) |
+| Live morph / regions | `pip install "ux-channel[asgi] @ git+https://github.com/bitplorer/ux-channel.git#subdirectory=python"` (companion package) |
 
 ## Create an app
 
+Install from GitHub: the packages are not on PyPI yet. ux-compose brings the ux-dom that fits it.
+
 ```bash
-pip install ux-compose ux-dom
+pip install "ux-compose[serve] @ git+https://github.com/bitplorer/ux-compose.git"
 uxcompose create-app myapp
 cd myapp
 uxcompose build

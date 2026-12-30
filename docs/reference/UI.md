@@ -13,7 +13,7 @@ Optional **server-rendered** component library. Tailwind utility classes, Python
 | Styling | Tailwind | Tailwind (same utility language) |
 | Ownable | Copy into repo | `uxdom add ui Button` copies module |
 | Interactivity | Client state | HTMX attrs + **Channel macros** (Alpine last-resort) + optional **ux-channel** |
-| Bundle | npm | `pip install ux-dom` (kit included) |
+| Bundle | npm | comes with ux-dom (kit included) |
 
 This is a **DX moat**: product UI speed without a JS SPA, still copy-ownable.
 
