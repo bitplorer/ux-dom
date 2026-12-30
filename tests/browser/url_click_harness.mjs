@@ -5,7 +5,8 @@
  * its own page at http://t.test/ with a ``hit()`` function that counts calls.
  * After SMIL animations finish, the harness evaluates ``probe`` (a JS
  * expression, or null), then clicks every ``a`` and ``svg rect`` and prints
- * ``{hits, missed, probe}`` per page; ``missed`` counts targets that took no click. A click that navigates away ends that page.
+ * ``{hits, missed, probe}`` per page; ``missed`` counts targets that took no click.
+ * After a click that leaves the page, the page loads again for the next target.
  *
  *   echo '[{"html": "<a href=\"javascript:hit()\">x</a>", "probe": null}]' \
  *     | node tests/browser/url_click_harness.mjs
@@ -37,8 +38,11 @@ try {
         body: `<!DOCTYPE html><html><body>${html}</body></html>`,
       }),
     );
-    await page.goto("http://t.test/", { waitUntil: "load" });
-    await drawn(page, 300); // animations use dur=0.05s fill=freeze
+    const load = async () => {
+      await page.goto("http://t.test/", { waitUntil: "load" });
+      await drawn(page, 300); // animations use dur=0.05s fill=freeze
+    };
+    await load();
     const value = probe ? await page.evaluate(probe) : null;
     const targets = page.locator("a, svg rect");
     const count = await targets.count();
@@ -54,10 +58,7 @@ try {
       } catch {
         missed++;
       }
-      if (!(await settled())) {
-        missed += count - i - 1;
-        break;
-      }
+      if (!(await settled())) await load(); // an unsafe URL became about:invalid, which leaves the page
     }
     await settled(); // a script that a click started late
     results.push({ hits, missed, probe: value });
