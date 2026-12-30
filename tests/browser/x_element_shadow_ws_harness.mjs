@@ -63,10 +63,13 @@ const LIVE_MESSAGES = Object.entries({ ...APPLIED, ...REFUSED }).map(([attr, new
 const sockets = {}; // path -> { opened, received: [], closed }
 const routes = {}; // path -> the server's side of the socket
 
-/** Wait until ``check()`` is true; the limit only ends a hang, the tests then say what is missing. */
+/** Wait until ``check()`` is true. The limit only ends a hang, as a failure. */
 async function until(check) {
   const end = Date.now() + 15000;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 10));
+  while (!check()) {
+    if (Date.now() > end) throw new Error(`waited for ${check}`);
+    await new Promise((r) => setTimeout(r, 10));
+  }
 }
 
 const browser = await chromium.launch({

@@ -1,11 +1,10 @@
 /** Waits for a state of the page, not for a time on the clock of this machine. */
 
-/**
- * Wait until ``check(arg)`` is true in the page. The limit only ends a hang: it
- * throws nothing, so the look that follows can say what is missing.
- */
+/** Wait until ``check(arg)`` is true in the page. The limit only ends a hang, as a failure. */
 export async function until(page, check, arg) {
-  await page.waitForFunction(check, arg, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(check, arg, { timeout: 15000 }).catch((err) => {
+    throw new Error(`${err.message}\nwaited for ${check} with ${JSON.stringify(arg)}`);
+  });
 }
 
 /**
