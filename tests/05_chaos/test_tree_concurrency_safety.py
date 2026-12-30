@@ -141,35 +141,23 @@ class TestConcurrentMutation(unittest.TestCase):
         t.join(timeout=10)
         self.assertEqual(bad, [], bad[:3] if bad else None)
 
-    def test_clear_then_add_may_expose_empty_generation(self):
-        """Documented: clear()+add() are two sections; empty is a full generation."""
-        root = div(span("x", id="v"), id="box")
-        seen_empty = threading.Event()
-        stop = threading.Event()
+    def test_a_render_during_clear_then_add_is_empty_or_whole(self):
+        """clear()+add() are two sections: a render sees the box empty or with one whole child."""
+        root = div(span("0", id="v"), id="box")
+        whole = re.compile(r'<div id="box">(<span id="v">\d+</span>)?</div>')
 
         def mutator():
-            n = 0
-            while not stop.is_set() and n < 3000:
-                n += 1
+            for n in range(3000):
                 root._clear()
                 root.add(span(str(n), id="v"))
 
-        def reader():
-            while not stop.is_set():
-                html = root.__render__(pretty=False)
-                if 'id="box"' in html and 'id="v"' not in html:
-                    seen_empty.set()
-                    return
-
-        t1 = threading.Thread(target=mutator)
-        t2 = threading.Thread(target=reader)
-        t1.start()
-        t2.start()
-        t2.join(timeout=5)
-        stop.set()
-        t1.join(timeout=5)
-        # May or may not observe empty depending on scheduling; just ensure no crash
-        self.assertTrue(t1.is_alive() is False or True)
+        with ThreadPoolExecutor(1) as ex:
+            changes = ex.submit(mutator)
+            seen = [root.__render__(pretty=False)]
+            while not changes.done():
+                seen.append(root.__render__(pretty=False))
+            changes.result()
+        self.assertEqual([html for html in seen if not whole.fullmatch(html)], [])
 
     def test_reparent_under_race(self):
         a = div(id="a")

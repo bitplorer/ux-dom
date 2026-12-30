@@ -12,6 +12,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { until } from "./waits.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
@@ -72,8 +73,16 @@ async function run() {
 
   try {
     await page.goto(BASE + "/", { waitUntil: "networkidle", timeout: 45000 });
-    // Alpine from CDN may need a beat; x_element upgrades custom elements
-    await page.waitForTimeout(800);
+    // Every host has its content, and Alpine its state in every form.
+    await until(page, () => {
+      const hosts = (t) => [...document.querySelectorAll(t)];
+      const light = ["x-login-form", "x-signup-form", "x-profile-badge", "x-session-banner"];
+      return (
+        light.every((t) => hosts(t).length && hosts(t).every((el) => el.childElementCount > 0)) &&
+        document.querySelector("x-auth-shell")?.shadowRoot &&
+        hosts("x-login-form [x-data], x-signup-form [x-data]").every((el) => el._x_dataStack)
+      );
+    });
 
     // ── Upgrade: custom elements defined + template cloned ──────────
     const upgrade = await page.evaluate(() => {
@@ -113,6 +122,16 @@ async function run() {
 
     await page.screenshot({ path: join(SHOT, "01-auth-page.png"), fullPage: true });
 
+    const shown = (id) =>
+      until(
+        page,
+        (id) => {
+          const el = document.querySelector(`[data-testid="${id}"]`);
+          return el && getComputedStyle(el).display !== "none";
+        },
+        id
+      );
+
     // ── Login validation via Alpine component API (authoritative state) ──
     const login = page.locator("x-login-form").first();
 
@@ -148,7 +167,7 @@ async function run() {
     phases.loginOk = st;
     if (!st.ok) fail(`login success failed: ${JSON.stringify(st)}`);
     // DOM should reflect Alpine state
-    await page.waitForTimeout(100);
+    await shown("login-ok");
     const loginOkDom = await login.locator('[data-testid="login-ok"]').evaluate((el) => ({
       text: (el.textContent || "").trim(),
       display: getComputedStyle(el).display,
@@ -188,7 +207,7 @@ async function run() {
     });
     phases.signupOk = su;
     if (!su.ok) fail(`signup success failed: ${JSON.stringify(su)}`);
-    await page.waitForTimeout(100);
+    await shown("signup-ok");
     const signupOkDom = await signup.locator('[data-testid="signup-ok"]').evaluate((el) => ({
       text: (el.textContent || "").trim(),
       display: getComputedStyle(el).display,
@@ -202,7 +221,12 @@ async function run() {
     const login2 = page.locator("x-login-form").nth(1);
     if ((await login2.count()) > 0) {
       await login2.locator("#login-submit").click();
-      await page.waitForTimeout(100);
+      await until(page, () =>
+        document
+          .querySelectorAll("x-login-form")[1]
+          .querySelector('[data-testid="login-error"]')
+          .innerText.trim()
+      );
       const e2 = await login2.locator('[data-testid="login-error"]').innerText();
       // first login still ok
       const stillOk = await login.locator('[data-testid="login-ok"]').isVisible();
@@ -247,7 +271,7 @@ async function run() {
       document.body.appendChild(host);
       if (window.UxDom?.XElement) UxDom.XElement.scan(document.body);
     });
-    await page.waitForTimeout(200);
+    await until(page, () => document.querySelector("#dyn-badge")?.childElementCount > 0);
     const dyn = await page.evaluate(() => {
       const el = document.querySelector("#dyn-badge");
       return { exists: !!el, children: el?.childElementCount || 0 };

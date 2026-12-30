@@ -194,6 +194,7 @@ class TestSvgAnimationUrlBrowser(unittest.TestCase):
         results = _run(pages)
         ran = {name: r["hits"] for name, r in zip(vectors, results) if r["hits"]}
         self.assertEqual(ran, {})
+        self.assertEqual(sum(r["missed"] for r in results), 0)  # every link was clicked
 
     def test_legitimate_animations_still_animate(self):
         pages = [{"html": tree.__render__(pretty=False), "probe": probe} for tree, probe, _ in LEGIT.values()]
