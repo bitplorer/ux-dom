@@ -42,6 +42,11 @@ try {
     const value = probe ? await page.evaluate(probe) : null;
     const targets = page.locator("a, svg rect");
     const count = await targets.count();
+    // Every script of the clicks so far has run; false when a click left the page.
+    const settled = () =>
+      drawn(page, 150)
+        .then(() => page.evaluate(() => window.counted()))
+        .then(() => page.url().startsWith("http://t.test/"), () => false);
     let missed = 0;
     for (let i = 0; i < count; i++) {
       try {
@@ -49,12 +54,12 @@ try {
       } catch {
         missed++;
       }
-      // Throws only when the click left the page, which ends it.
-      const stayed = await drawn(page, 100)
-        .then(() => page.evaluate(() => window.counted()))
-        .then(() => true, () => false);
-      if (!stayed || !page.url().startsWith("http://t.test/")) break;
+      if (!(await settled())) {
+        missed += count - i - 1;
+        break;
+      }
     }
+    await settled(); // a script that a click started late
     results.push({ hits, missed, probe: value });
     await context.close();
   }
