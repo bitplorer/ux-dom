@@ -624,6 +624,10 @@ def _reference_text(token: Char | Entity) -> str:
 _SAFE_ATTR_NAME = re.compile(r"[a-z][a-z0-9_.:-]*")
 
 
+# ``data-*`` names that make the browser call the server.
+_CALLING_DATA_ATTRS = ("data-hx-", "data-sse-", "data-ws-", "data-channel-")
+
+
 def _attr_kept(tag: str, key: str, value) -> bool:
     """True if the sanitizer keeps ``key``, which ``_build`` writes as it is."""
     kl = key.lower()
@@ -636,7 +640,7 @@ def _attr_kept(tag: str, key: str, value) -> bool:
         or kl in _TAG_ATTRS.get(tag, frozenset())
         or (tag in _SVG_TAGS and kl in _SVG_ATTRS)
         or kl.startswith("aria-")
-        or (kl.startswith("data-") and not kl.startswith("data-hx-"))
+        or (kl.startswith("data-") and not kl.startswith(_CALLING_DATA_ATTRS))
     )
     if not allowed:
         return False

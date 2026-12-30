@@ -12,7 +12,9 @@ import re
 from html.parser import HTMLParser
 
 import pytest
+from markupsafe import Markup
 
+from ux_dom.dom import div
 from ux_dom.dom.htmlelement import HTMLElement
 from ux_dom.dom.src.html_string import defHTML
 from ux_dom.dom.src.utils.dom_util import safe_attr_value
@@ -305,6 +307,18 @@ def test_srcdoc_and_to_fragment_share_the_sanitizer():
 def test_review_payload_is_inert(payload):
     out = _render(payload)
     assert _live_bits(out) == [], (payload, out)
+
+
+@pytest.mark.parametrize("tag", ["button", "form", "div", "svg", "x-card"])
+@pytest.mark.parametrize("name", ["channel-action", "channel-args", "channel-cap", "channel-id", "channel-any-new-name",
+             "sse-connect", "sse-swap", "ws-connect", "ws-send"])
+@pytest.mark.parametrize("document", [False, True])
+def test_names_that_call_the_app_come_from_trees_only(tag, name, document):
+    written = f"<{tag} DATA-{name}='v' data-a='1'>t</{tag}>"
+    (node,) = defHTML(written, document=document, allow_custom_elements=["x-*"])
+    assert node.attributes == {"data-a": "1"}
+    assert f'data-{name}="v"' in str(div(**{f"data-{name}": "v"}))
+    assert f"data-{name}" in to_fragment(Markup(written.lower()))
 
 
 @pytest.mark.parametrize("before", ["", "_", "__", "___", "-", ":", "@", "x-"])
