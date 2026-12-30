@@ -1883,8 +1883,8 @@ phonenumbers = ["phonenumbers (>=9.0.0)"]
 [package.source]
 type = "git"
 url = "https://github.com/bitplorer/ux-valio.git"
-reference = "6c4987b34c6378bb34b5c43c7110686973bd4e88"
-resolved_reference = "6c4987b34c6378bb34b5c43c7110686973bd4e88"
+reference = "42f603d767ab12d0468f0244d1144a1853c8d5bc"
+resolved_reference = "42f603d767ab12d0468f0244d1144a1853c8d5bc"
 
 [[package]]
 name = "watchfiles"
@@ -2130,4 +2130,4 @@ fastapi = ["fastapi"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.14,<3.15"
-content-hash = "48cf252c6a002e8669eaa480f4b368d9fff301ef834e60f6001124a6b853328a"
+content-hash = "282f6197b5e9f43f490b9a1e429e0233c0146122c8bcaad77a6fd139a7c57f50"
