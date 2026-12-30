@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import random
-import time
+from collections import UserList
 from html.parser import HTMLParser
 
 import pytest
@@ -26,6 +26,7 @@ from ux_dom.response import (
     sanitize_html,
     sanitize_html_stream,
 )
+from ux_dom.response.sanitize import _Buffer
 
 from sanitizer_corpus import TOKENS, corpus
 
@@ -241,18 +242,22 @@ def test_parser_work_is_linear(shape, monkeypatch):
 
     text = SHAPES[shape](40_000)
     whole = sanitize_html(text)
+    joined = []
+
+    class Held(UserList):
+        """Text that ``_Buffer`` holds, counted each time it is joined."""
+
+        def __iter__(self):
+            joined.append(sum(map(len, self.data)))
+            return iter(self.data)
+
+    for name in ("parts", "unfed"):
+        held = property(
+            lambda self, name=name: self.__dict__[name],
+            lambda self, value, name=name: self.__dict__.update({name: Held(value)}),
+        )
+        monkeypatch.setattr(_Buffer, name, held, raising=False)
     monkeypatch.setattr(HTMLParser, "goahead", counted)
     assert _stream(list(text), max_chars=len(text)) == whole
     assert sum(work) <= 4 * len(text), (shape, sum(work), len(text))
-
-
-@pytest.mark.parametrize("shape", ["elements", "long comment", "unclosed comment"])
-def test_time_grows_linearly(shape):
-    def seconds(n):
-        text = SHAPES[shape](n)
-        start = time.perf_counter()
-        _stream(list(text), max_chars=len(text))
-        return time.perf_counter() - start
-
-    small, large = seconds(10_000), seconds(40_000)
-    assert large < 8 * small + 0.5, (shape, small, large)  # quadratic is 16x
+    assert len(text) <= sum(joined) <= 4 * len(text), (shape, sum(joined), len(text))
