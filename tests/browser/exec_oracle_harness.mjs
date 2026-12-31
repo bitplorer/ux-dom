@@ -15,6 +15,7 @@
  *   echo '["<img src=x onerror=alert(1)>"]' | node tests/browser/exec_oracle_harness.mjs
  */
 import { chromium } from "playwright";
+import { drawn } from "./waits.mjs";
 
 let input = "";
 for await (const chunk of process.stdin) input += chunk;
@@ -41,6 +42,7 @@ try {
     if (Number.isInteger(i) && i >= 0 && i < hits.length) hits[i]++;
     else stray++;
   });
+  await context.exposeFunction("counted", () => {}); // answers after every hit() before it
   await context.route("**/*", (route) =>
     route.request().url() === TOP
       ? route.fulfill({
@@ -73,7 +75,7 @@ try {
                   "); alert = confirm = prompt = print = window.hit;}</scr" +
                   "ipt>";
                 frame.onload = () => resolve();
-                setTimeout(resolve, 3000);
+                setTimeout(resolve, 3000); // some bodies never load
                 frame.srcdoc = prelude + html;
                 document.body.append(frame);
               }),
@@ -81,7 +83,7 @@ try {
         ),
       [batch, start],
     );
-    await page.waitForTimeout(300); // animations use dur=0.05s fill=freeze
+    await drawn(page, 300); // animations use dur=0.05s fill=freeze
     await page.evaluate((events) => {
       for (const frame of document.querySelectorAll("iframe")) {
         const doc = frame.contentDocument;
@@ -103,7 +105,8 @@ try {
         }
       }
     }, EVENTS);
-    await page.waitForTimeout(400);
+    await drawn(page, 400);
+    await page.evaluate(() => window.counted());
     await page.close();
   }
   process.stdout.write(JSON.stringify({ hits, stray }));

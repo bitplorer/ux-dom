@@ -12,6 +12,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { until } from "./waits.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
@@ -46,6 +47,21 @@ async function goto(page, path, wait = "networkidle") {
   const resp = await page.goto(url, { waitUntil: wait, timeout: 45000 });
   return { url, status: resp?.status() ?? 0 };
 }
+
+/** Every one of these custom elements on the page has its children (or its shadow root). */
+const upgraded = (page, ...tags) =>
+  until(
+    page,
+    (tags) =>
+      tags.every((t) => {
+        const el = document.querySelector(t);
+        return el?.shadowRoot || el?.childElementCount > 0;
+      }),
+    tags
+  );
+
+const shadows = (page, ...tags) =>
+  until(page, (tags) => tags.every((t) => document.querySelector(t)?.shadowRoot), tags);
 
 async function run() {
   const browser = await chromium.launch({
@@ -86,7 +102,7 @@ async function run() {
     // ── Light DOM ───────────────────────────────────────────────────
     {
       const r = await goto(page, "/lightdom");
-      await page.waitForTimeout(500);
+      await upgraded(page, "x-hello-light", "x-info-banner", "x-action-card");
       const details = await page.evaluate(() => {
         const hosts = ["x-hello-light", "x-info-banner", "x-action-card"];
         const out = { defined: {}, upgraded: {} };
@@ -114,8 +130,7 @@ async function run() {
       // click action card button
       const btn = page.locator("x-action-card button");
       if ((await btn.count()) > 0) {
-        await btn.first().click();
-        await page.waitForTimeout(150);
+        await btn.first().click(); // its onclick has run when this returns
         const txt = await btn.first().innerText();
         phases.lightdom.buttonAfterClick = txt;
         if (!/Clicked/i.test(txt)) fail(`lightdom: button text after click=${txt}`);
@@ -128,7 +143,7 @@ async function run() {
     // ── Shadow DOM ──────────────────────────────────────────────────
     {
       const r = await goto(page, "/shadowdom");
-      await page.waitForTimeout(600);
+      await shadows(page, "x-shell-shadow", "x-profile-card", "x-callout-shadow");
       const details = await page.evaluate(() => {
         const tags = ["x-shell-shadow", "x-profile-card", "x-callout-shadow"];
         const out = {};
@@ -173,14 +188,12 @@ async function run() {
     // ── Alpine ──────────────────────────────────────────────────────
     {
       const r = await goto(page, "/alpine");
-      await page.waitForFunction(
-        () => customElements.get("x-toggle") && customElements.get("x-counter"),
-        { timeout: 15000 }
-      );
-      await page.waitForTimeout(400);
+      const shows = (word) =>
+        until(page, (w) => document.querySelector("x-toggle")?.innerText.includes(w), word);
+      await shows("OFF"); // Alpine writes it
       const before = await page.locator("x-toggle").innerText();
       await page.locator("x-toggle").click({ force: true });
-      await page.waitForTimeout(250);
+      await shows("ON");
       const after = await page.locator("x-toggle").innerText();
       phases.alpine = {
         status: r.status,
@@ -195,16 +208,8 @@ async function run() {
       };
       if (r.status !== 200) fail(`alpine ${r.status}`);
       if (!phases.alpine.defined) fail("alpine: CE not defined");
-      // toggle should flip OFF↔ON (or at least change / contain ON after click)
-      if (!/ON|OFF/i.test(after)) fail(`alpine: unexpected toggle text=${after}`);
-      // Prefer seeing a change; if already ON from prior, still ok if ON present
-      if (before.trim() === after.trim() && !/ON/i.test(after)) {
-        // try second click
-        await page.locator("x-toggle").click({ force: true });
-        await page.waitForTimeout(200);
-        const after2 = (await page.locator("x-toggle").innerText()).trim();
-        phases.alpine.after2 = after2;
-        if (after2 === before.trim()) fail("alpine: toggle did not change on click");
+      if (!/OFF/.test(before) || !/ON/.test(after)) {
+        fail(`alpine: toggle went from ${before} to ${after}`);
       }
       await shot(page, "04-alpine");
     }
@@ -212,7 +217,6 @@ async function run() {
     // ── HTMX partial + XElement re-upgrade ──────────────────────────
     {
       const r = await goto(page, "/htmx");
-      await page.waitForTimeout(400);
       phases.htmx = { status: r.status, steps: [] };
       if (r.status !== 200) fail(`htmx ${r.status}`);
 
@@ -220,15 +224,7 @@ async function run() {
       phases.htmx.steps.push({ panelBefore: panelBefore.trim() });
 
       await page.locator("#load-btn").click();
-      // wait for partial content
-      await page.waitForFunction(
-        () => {
-          const p = document.querySelector("#panel");
-          return p && (p.querySelector("x-hello") || /partial/i.test(p.innerText));
-        },
-        { timeout: 15000 }
-      );
-      await page.waitForTimeout(400);
+      await upgraded(page, "#panel x-hello");
 
       const afterSwap = await page.evaluate(() => {
         const panel = document.querySelector("#panel");
@@ -239,7 +235,7 @@ async function run() {
           defined: !!customElements.get("x-hello"),
           hostChildren: host ? host.childElementCount : 0,
           hostText: host ? host.innerText.trim() : null,
-          partialN: host?.getAttribute("data-partial") || null,
+          partialN: panel?.querySelector("#partial-root")?.getAttribute("data-partial") || null,
         };
       });
       phases.htmx.afterSwap = afterSwap;
@@ -254,19 +250,26 @@ async function run() {
 
       // second load increments partial
       await page.locator("#load-btn").click();
-      await page.waitForTimeout(500);
-      const second = await page.evaluate(() => {
-        const host = document.querySelector("#panel x-hello");
-        return host?.getAttribute("data-partial") || null;
-      });
+      const partial = () =>
+        document.querySelector("#partial-root")?.getAttribute("data-partial") || null;
+      await until(
+        page,
+        (first) => {
+          const now = document.querySelector("#partial-root")?.getAttribute("data-partial");
+          return now && now !== first;
+        },
+        afterSwap.partialN
+      );
+      const second = await page.evaluate(partial);
       phases.htmx.secondPartial = second;
+      if (!second || second === afterSwap.partialN) fail(`htmx: second load shows partial ${second}`);
       await shot(page, "05-htmx");
     }
 
     // ── Slots demo ──────────────────────────────────────────────────
     {
       const r = await goto(page, "/slots");
-      await page.waitForTimeout(500);
+      await shadows(page, "x-named-panel");
       const details = await page.evaluate(() => {
         const panel = document.querySelector("x-named-panel");
         const multi = document.querySelector("x-multi-slot");
@@ -299,7 +302,7 @@ async function run() {
     // ── WC quick demo ───────────────────────────────────────────────
     {
       const r = await goto(page, "/wc");
-      await page.waitForTimeout(400);
+      await upgraded(page, "x-hello");
       const ok = await page.evaluate(
         () =>
           !!customElements.get("x-hello") &&
@@ -329,7 +332,7 @@ async function run() {
     {
       await page.setViewportSize({ width: 390, height: 844 });
       await goto(page, "/shadowdom");
-      await page.waitForTimeout(300);
+      await shadows(page, "x-shell-shadow", "x-profile-card", "x-callout-shadow");
       const overflow = await page.evaluate(() => {
         return {
           scrollWidth: document.documentElement.scrollWidth,

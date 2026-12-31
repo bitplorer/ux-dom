@@ -101,7 +101,7 @@ class TestXElementShadowAndWs(unittest.TestCase):
     def test_ws_send_attribute_sends_nothing_on_connect(self):
         sender = self.sockets["/ws-send"]
         self.assertEqual(sender["opened"], 1)
-        self.assertEqual(sender["received"], [])
+        self.assertEqual(sender["received"], ["last"])  # the harness sends this one
 
 
 if __name__ == "__main__":

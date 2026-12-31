@@ -13,6 +13,7 @@ import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { until } from "./waits.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "../..");
@@ -237,15 +238,15 @@ async function run() {
     page.on("pageerror", (err) => pageErrors.push(String(err?.message || err)));
 
     await page.goto(base + "/", { waitUntil: "networkidle", timeout: 45000 });
-    // Wait for custom elements + alpine
-    await page.waitForFunction(
+    const toggled = (word) =>
+      until(page, (w) => document.getElementById("host-toggle").innerText.trim() === w, word);
+    await until(
+      page,
       () =>
-        customElements.get("x-hello") &&
-        customElements.get("x-shadow-card") &&
-        customElements.get("x-toggle"),
-      { timeout: 15000 }
+        document.querySelector("#host-hello [data-role=custom]") &&
+        document.getElementById("host-shadow").shadowRoot
     );
-    await page.waitForTimeout(400);
+    await toggled("OFF"); // Alpine writes it
 
     const initial = await collectDomDetails(page);
     report.phases.initial = initial;
@@ -259,10 +260,9 @@ async function run() {
     const toggle = page.locator("#host-toggle");
     if (await toggle.count()) {
       await toggle.click({ force: true });
-      await page.waitForTimeout(200);
+      await toggled("ON");
       const afterClick = await collectDomDetails(page);
       report.phases.afterToggleClick = afterClick;
-      // text may become ON if alpine wired
       const shot2 = join(SHOT_DIR, "xelement-after-toggle.png");
       await page.screenshot({ path: shot2, fullPage: true });
       report.screenshots.push(shot2);
@@ -270,32 +270,13 @@ async function run() {
 
     // Dynamic inject
     await page.click("#inject-btn");
-    await page.waitForTimeout(300);
-    await page.waitForFunction(
-      () => customElements.get("x-dyn") || document.getElementById("host-dyn"),
-      { timeout: 10000 }
-    ).catch(() => {});
+    await until(page, () => document.querySelector("#host-dyn [data-role=dyn]"));
     const afterDyn = await collectDomDetails(page);
     report.phases.afterDynamic = afterDyn;
-    if (!afterDyn.defined?.dyn && !customElementsGet(afterDyn)) {
-      // defined.dyn might not be in schema - check dyn field
-    }
-    if (!afterDyn.dyn?.defined && !afterDyn.dyn?.text) {
-      // try again with scan
-      await page.evaluate(() => {
-        if (window.UxDom?.XElement) UxDom.XElement.scan(document);
-      });
-      await page.waitForTimeout(200);
-    }
-    const afterDyn2 = await collectDomDetails(page);
-    report.phases.afterDynamic2 = afterDyn2;
-    if (!afterDyn2.dyn?.defined && !(await page.evaluate(() => !!customElements.get("x-dyn")))) {
+    if (!afterDyn.dyn?.defined) {
       report.fails.push("dynamic: x-dyn not defined after inject");
-    } else if (afterDyn2.dyn && !String(afterDyn2.dyn.text || "").includes("dynamic")) {
-      // upgrade may put text inside
-      const text = await page.locator("#host-dyn").innerText().catch(() => "");
-      if (!text.includes("dynamic"))
-        report.fails.push(`dynamic: host text=${JSON.stringify(text)}`);
+    } else if (!afterDyn.dyn.text.includes("dynamic")) {
+      report.fails.push(`dynamic: host text=${JSON.stringify(afterDyn.dyn.text)}`);
     }
 
     const shot3 = join(SHOT_DIR, "xelement-after-dynamic.png");
@@ -357,10 +338,6 @@ async function run() {
     await browser.close();
     server.close();
   }
-}
-
-function customElementsGet() {
-  return false;
 }
 
 await run();

@@ -61,6 +61,16 @@ const LIVE_MESSAGES = Object.entries({ ...APPLIED, ...REFUSED }).map(([attr, new
 }));
 
 const sockets = {}; // path -> { opened, received: [], closed }
+const routes = {}; // path -> the server's side of the socket
+
+/** Wait until ``check()`` is true. The limit only ends a hang, as a failure. */
+async function until(check) {
+  const end = Date.now() + 15000;
+  while (!check()) {
+    if (Date.now() > end) throw new Error(`waited for ${check}`);
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
 
 const browser = await chromium.launch({
   headless: true,
@@ -84,16 +94,18 @@ try {
     rec.opened += 1;
     ws.onMessage((m) => rec.received.push(String(m)));
     ws.onClose(() => (rec.closed = true));
-    if (path === "/ws-live") {
-      setTimeout(() => {
-        for (const msg of LIVE_MESSAGES) ws.send(JSON.stringify(msg));
-      }, 200);
-    }
+    routes[path] = ws;
   });
 
   await page.goto(`${BASE}/`);
-  await page.waitForFunction(() => customElements.get("x-sender"));
-  await page.waitForTimeout(800);
+  await until(() => routes["/ws-live"] && routes["/ws-send"]);
+  for (const msg of LIVE_MESSAGES) routes["/ws-live"].send(JSON.stringify(msg));
+  // The element echoes a message after it has applied or refused it.
+  await until(() => sockets["/ws-live"].received.length >= LIVE_MESSAGES.length);
+  await until(() => report.warnings.length >= Object.keys(REFUSED).length);
+  // A socket keeps the order: what the element sent on its own arrives before this.
+  await page.evaluate(() => document.getElementById("sender").send("last"));
+  await until(() => sockets["/ws-send"].received.includes("last"));
 
   report.dom = await page.evaluate(() => {
     const info = (id) => {
@@ -120,7 +132,7 @@ try {
     };
   });
   await page.evaluate(() => document.getElementById("live").remove());
-  await page.waitForTimeout(300);
+  await until(() => sockets["/ws-live"].closed);
   report.sockets = sockets;
 } catch (err) {
   report.error = String(err?.message || err);

@@ -188,12 +188,23 @@ def _run(pages):
 class TestSvgAnimationUrlBrowser(unittest.TestCase):
     maxDiff = None
 
+    def test_the_harness_counts_script_that_a_click_runs(self):
+        raw = [
+            '<a href="javascript:hit()">x</a>',
+            '<svg><a href="#safe"><animate attributeName="href" to="javascript:hit()" dur="0.05s" '
+            'fill="freeze"/><rect width="80" height="40"/></a></svg>',
+        ]
+        for html, result in zip(raw, _run([{"html": html, "probe": None} for html in raw])):
+            with self.subTest(html):
+                self.assertGreater(result["hits"], 0)
+
     def test_no_animation_vector_runs_script(self):
         vectors = _vectors()
         pages = [{"html": tree.__render__(pretty=False), "probe": None} for tree in vectors.values()]
         results = _run(pages)
         ran = {name: r["hits"] for name, r in zip(vectors, results) if r["hits"]}
         self.assertEqual(ran, {})
+        self.assertEqual(sum(r["missed"] for r in results), 0)  # every link was clicked
 
     def test_legitimate_animations_still_animate(self):
         pages = [{"html": tree.__render__(pretty=False), "probe": probe} for tree, probe, _ in LEGIT.values()]

@@ -76,12 +76,11 @@ class TestXElementHeadlessBrowser(unittest.TestCase):
         initial = self.report["phases"]["initial"]
         self.assertTrue(initial["defined"]["toggle"])
         self.assertTrue(initial["toggle"]["hasXData"])
-        # after click phase
-        after = self.report["phases"].get("afterToggleClick") or initial
-        self.assertIn(after["toggle"]["text"], ("ON", "OFF"))
+        self.assertEqual(initial["toggle"]["text"], "OFF")
+        self.assertEqual(self.report["phases"]["afterToggleClick"]["toggle"]["text"], "ON")
 
     def test_dynamic_inject_defines_x_dyn(self):
-        dyn = self.report["phases"]["afterDynamic2"]["dyn"]
+        dyn = self.report["phases"]["afterDynamic"]["dyn"]
         self.assertTrue(dyn["defined"])
         self.assertIn("dynamic", dyn["text"])
 
