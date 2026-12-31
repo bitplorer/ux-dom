@@ -228,8 +228,8 @@ def test_deep_author_tree_renders(n):
     assert span not in tree and len(tree.get(div)) == n - 1
 
 
-def _lines_run(text):
-    """Python lines ``sanitize_html(text)`` executes: work, not wall-clock time."""
+def _lines_run(work, *args):
+    """Python lines ``work(*args)`` executes: work, not wall-clock time."""
     mon, tool, count = sys.monitoring, sys.monitoring.PROFILER_ID, 0
 
     def line(code, number):
@@ -240,7 +240,7 @@ def _lines_run(text):
     mon.register_callback(tool, mon.events.LINE, line)
     mon.set_events(tool, mon.events.LINE)
     try:
-        sanitize_html(text)
+        work(*args)
     finally:
         mon.free_tool_id(tool)  # also clears its events and callback
     return count
@@ -248,8 +248,30 @@ def _lines_run(text):
 
 @pytest.mark.parametrize("shape", sorted(DEEP))
 def test_parse_work_is_linear_in_depth(shape):
-    small, large = _lines_run(DEEP[shape](1_000)), _lines_run(DEEP[shape](4_000))
+    small, large = (_lines_run(sanitize_html, DEEP[shape](n)) for n in (1_000, 4_000))
     assert large < 5 * small, (shape, small, large)  # quadratic is 16x
+
+
+async def _drain(root):
+    async for _ in root.__async_render__(pretty=False):
+        pass
+
+
+RENDER = {
+    "compact": lambda root: root.__render__(pretty=False),
+    "pretty": lambda root: root.__render__(pretty=True),
+    "async": lambda root: asyncio.run(_drain(root)),
+}
+
+
+@pytest.mark.parametrize("mode", sorted(RENDER))
+def test_build_and_render_work_is_linear_in_siblings(mode):
+    def work(n):
+        RENDER[mode](div(*[span(str(i), className=f"c{i % 7}") for i in range(n)]))
+
+    work(1)  # caches are filled before the count
+    small, large = _lines_run(work, 250), _lines_run(work, 1_000)
+    assert large < 5 * small, (mode, small, large)  # quadratic is 16x
 
 
 # Inputs whose naive scope checks walk the whole stack once per tag.

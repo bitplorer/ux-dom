@@ -34,6 +34,18 @@ def _run(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def _utc_day() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+
+
+def _release_day(root: Path, before: str) -> str:
+    """The date in the heading of 1.2.3: a UTC day from ``before`` until now."""
+    text = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    day = text.split("## 1.2.3 — ", 1)[1].split("\n", 1)[0]
+    assert day in (before, _utc_day())  # midnight can pass during the release
+    return day
+
+
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
     (tmp_path / "CHANGELOG.md").write_text(CHANGELOG, encoding="utf-8")
@@ -93,9 +105,10 @@ def test_preview_keeps_existing_lines_then_typed_sections(repo: Path):
 
 
 def test_release_folds_fragments_and_deletes_them(repo: Path):
+    before = _utc_day()
     r = _run(repo, "--release", "1.2.3")
     assert r.returncode == 0, r.stderr
-    today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    today = _release_day(repo, before)
     assert (repo / "CHANGELOG.md").read_text(encoding="utf-8") == (
         "# Changelog\n\n## Unreleased\n\n"
         f"## 1.2.3 — {today}\n\n- existing entry\n\n"
@@ -154,6 +167,7 @@ def test_fragments_sort_numerically(repo: Path):
 def test_release_heading_uses_utc_date(repo: Path, tz: str):
     """The heading date is the UTC date, whatever the local timezone."""
     env = {**os.environ, "TZ": tz}
+    before = _utc_day()
     r = subprocess.run(
         [sys.executable, str(SCRIPT), "--root", str(repo), "--release", "1.2.3"],
         capture_output=True,
@@ -161,7 +175,4 @@ def test_release_heading_uses_utc_date(repo: Path, tz: str):
         env=env,
     )
     assert r.returncode == 0, r.stderr
-    today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
-    assert f"## 1.2.3 — {today}\n" in (repo / "CHANGELOG.md").read_text(
-        encoding="utf-8"
-    )
+    _release_day(repo, before)

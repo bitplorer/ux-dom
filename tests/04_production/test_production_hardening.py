@@ -6,7 +6,6 @@ from markupsafe import Markup
 import asyncio
 import concurrent.futures
 import threading
-import time
 import unittest
 from dataclasses import dataclass
 
@@ -193,20 +192,16 @@ class TestChaosConcurrentTrees(unittest.TestCase):
             self.assertIn("hx-get", html)
 
 
-class TestLoadRenderThroughput(unittest.TestCase):
+class TestLoadRender(unittest.TestCase):
     def test_render_10000_trees(self):
-        t0 = time.perf_counter()
         for i in range(10000):
             html = div(
                 span("a", className="x y z"),
                 button("go", hx_post="/p", x_on_click="f()"),
                 id=str(i),
             ).__render__(pretty=False)
-            if i == 0:
-                self.assertIn("@click", html)
-        elapsed = time.perf_counter() - t0
-        # Soft budget: 10k renders in under 15s on CI-ish hardware
-        self.assertLess(elapsed, 15.0, f"too slow: {elapsed:.2f}s")
+            self.assertIn("@click", html)
+            self.assertIn(f'id="{i}"', html)
 
 
 class TestStreamingIntegration(unittest.TestCase):

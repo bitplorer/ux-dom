@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import time
+import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
@@ -100,18 +100,20 @@ class TestParallelRender(unittest.TestCase):
         self.assertIsNot(tree_lock_for(a), tree_lock_for(b))
         self.assertIs(root_of(a), a)
 
-    def test_render_parallel_faster_or_equal_wall_clock_batch(self):
-        # Soft perf: parallel should not be pathologically slower than serial
-        # on many tiny trees (allows overhead; fails only if 5x+ worse).
-        roots = [div(span(str(i)), id=f"t{i}") for i in range(50)]
-        t0 = time.perf_counter()
-        serial = [r.__render__(pretty=False) for r in roots]
-        t_serial = time.perf_counter() - t0
-        t0 = time.perf_counter()
-        parallel = render_parallel(roots, pretty=False, max_workers=8)
-        t_par = time.perf_counter() - t0
-        self.assertEqual(serial, parallel)
-        self.assertLess(t_par, t_serial * 5 + 0.05)
+    def test_render_parallel_renders_two_trees_at_once(self):
+        """Each tree waits, inside its own render lock, until the other one is there too."""
+        both = threading.Barrier(2)
+
+        class Meet(span):
+            def _render(self, *args, **kwargs):
+                both.wait(timeout=30)  # only a failure waits: BrokenBarrierError
+                return super()._render(*args, **kwargs)
+
+        first, second = render_parallel(
+            [div(Meet(), id="first"), div(Meet(), id="second")], max_workers=2
+        )
+        self.assertIn('id="first"', first)
+        self.assertIn('id="second"', second)
 
 
 if __name__ == "__main__":
