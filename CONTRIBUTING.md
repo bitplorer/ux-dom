@@ -96,3 +96,6 @@ and [ADR 0001](docs/adr/0001-changelog-fragments.md).
 - Feature branches. Never commit directly to `main`. Never force-push `main`.
 - Docs-only changes still run `test_docs_integrity`.
 - One concern per PR when practical.
+- `test_render_work` counts Python instructions, so it does not see slower C code: when a
+  change touches escaping or a regular expression, time the old and the new commit in turns
+  on one machine and compare the fastest runs (`ux_dom.profiling.measure_latency`).
