@@ -109,6 +109,8 @@ def test_an_object_that_writes_itself_can_be_called_too():
     class Action:
         def __call__(self): ...
 
+        def __get__(self, instance, owner): ...
+
         def __str__(self):
             return "save"
 

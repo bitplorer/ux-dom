@@ -25,7 +25,7 @@ from collections.abc import Callable
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import wraps
-from inspect import isroutine
+from inspect import isbuiltin, isfunction, ismethod
 
 __all__ = ["dom_string", "dom_tag", "get_current", "attr", "context_stack", "tree_lock_for", "multi_tree_lock"]
 
@@ -371,7 +371,7 @@ class dom_tag(object):
                 value._setdocument(self.document)
             self.children[key] = value
         elif isinstance(key, str):
-            if isroutine(value):
+            if isfunction(value) or ismethod(value) or isbuiltin(value):
                 raise TypeError(
                     "%s: an attribute cannot be a function, got %s"
                     % (key, getattr(value, "__qualname__", value))
