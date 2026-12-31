@@ -96,7 +96,7 @@ See [ux-compose FLOW](https://github.com/bitplorer/ux-compose/blob/main/docs/FLO
 ## Page unit example
 
 ```python
-from ux_compose import Component, MorphState, action, control, div, span, button
+from ux_compose import Component, MorphState, action, bind, div, span, button
 
 class Hello(Component):
     id = "hello"
@@ -105,7 +105,7 @@ class Hello(Component):
     def render(self):
         return div(
             span(str(self.n), className="text-2xl font-semibold"),
-            button("+1", type="button", className="rounded-full px-4 py-2", **control("hello.inc")),
+            button("+1", type="button", className="rounded-full px-4 py-2", **bind(self.inc)),
             id=self.id,
             className="flex items-center gap-3",
         )
