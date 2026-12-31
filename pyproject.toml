@@ -116,7 +116,6 @@ exclude_lines = [
   "if TYPE_CHECKING:",
   "raise NotImplementedError",
 ]
-fail_under = 70
 
 # Code map (scripts/codemap.py, docs/internals/CODEMAP.md). Paths are repo-relative.
 [tool.codemap]

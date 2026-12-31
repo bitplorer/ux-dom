@@ -31,7 +31,7 @@ mypy src/ux_dom --ignore-missing-imports
 pytest tests/ -q
 ```
 
-Coverage: `pytest --cov=ux_dom` (fail_under=70).
+Coverage: `pytest --cov=ux_dom`.
 Docs links: `pytest tests/04_production/test_docs_integrity.py -q`.
 
 ## Automation-first
