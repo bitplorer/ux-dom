@@ -98,6 +98,25 @@ def test_every_way_writes_what_the_keyword_writes(way, tag, name, value):
     assert str(way(tag, name, value)) == str(_keyword(tag, name, value))
 
 
+@pytest.mark.parametrize("way", [_keyword, *WAYS.values()], ids=["keyword", *WAYS])
+@pytest.mark.parametrize("value", [_item, len, "x".upper, lambda: 1], ids=["function", "builtin", "method", "lambda"])
+def test_no_way_takes_a_function(way, value):
+    with pytest.raises(TypeError, match="data-x: an attribute cannot be a function"):
+        str(way(div, "data_x", value))
+
+
+def test_an_object_that_writes_itself_can_be_called_too():
+    class Action:
+        def __call__(self): ...
+
+        def __get__(self, instance, owner): ...
+
+        def __str__(self):
+            return "save"
+
+    assert str(div(data_x=Action())) == str(div(data_x="save"))
+
+
 @pytest.mark.parametrize("make", [lambda tag: tag(), _component], ids=["tag", "component"])
 @pytest.mark.parametrize("tag, name, value", CASES)
 def test_an_item_is_read_and_deleted_by_the_name_it_was_set_with(make, tag, name, value):
