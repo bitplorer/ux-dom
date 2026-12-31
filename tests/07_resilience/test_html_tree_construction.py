@@ -23,7 +23,22 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from ux_dom import Document
-from ux_dom.dom import defHTML, div, iframe, span
+from ux_dom.dom import (
+    a,
+    button,
+    defHTML,
+    div,
+    form,
+    iframe,
+    input_,
+    label,
+    li,
+    span,
+    table,
+    td,
+    tr,
+    ul,
+)
 from ux_dom.dom.src.parse_html import MAX_TREE_DEPTH, Tree, tokenize_html
 from ux_dom.response import sanitize_html, sanitize_html_stream
 
@@ -228,22 +243,27 @@ def test_deep_author_tree_renders(n):
     assert span not in tree and len(tree.get(div)) == n - 1
 
 
-def _lines_run(work, *args):
-    """Python lines ``work(*args)`` executes: work, not wall-clock time."""
+def _count(event, work, *args):
+    """How often ``event`` happens in ``work(*args)``: work, not wall-clock time."""
     mon, tool, count = sys.monitoring, sys.monitoring.PROFILER_ID, 0
 
-    def line(code, number):
+    def seen(code, place):
         nonlocal count
         count += 1
 
     mon.use_tool_id(tool, "linear-work")
-    mon.register_callback(tool, mon.events.LINE, line)
-    mon.set_events(tool, mon.events.LINE)
+    mon.register_callback(tool, event, seen)
+    mon.set_events(tool, event)
     try:
         work(*args)
     finally:
         mon.free_tool_id(tool)  # also clears its events and callback
     return count
+
+
+def _lines_run(work, *args):
+    """Python lines ``work(*args)`` executes."""
+    return _count(sys.monitoring.events.LINE, work, *args)
 
 
 @pytest.mark.parametrize("shape", sorted(DEEP))
@@ -272,6 +292,49 @@ def test_build_and_render_work_is_linear_in_siblings(mode):
     work(1)  # caches are filled before the count
     small, large = _lines_run(work, 250), _lines_run(work, 1_000)
     assert large < 5 * small, (mode, small, large)  # quadratic is 16x
+
+
+# Python instructions for ``_everyday_page``, as measured on Python 3.14.
+WORK = {"build": 475_000, "render": 382_000}
+
+
+def _everyday_page():
+    """A form with ten fields, a table with fifty rows and a list."""
+    fields = [
+        label(f"L{i}", input_(type="text", name=f"f{i}", value="a<b&c", required=True))
+        for i in range(10)
+    ]
+    rows = [
+        tr(
+            td(str(i)),
+            td(a("row & more", href=f"/r/{i}?a=1&b=2", className="link")),
+            td(span("x", style="color:red", data_id=str(i))),
+        )
+        for i in range(50)
+    ]
+    return div(
+        form(*fields, button("Go", type="submit", className="btn", disabled=False)),
+        table(*rows),
+        ul(*[li("item", aria_label="x") for _ in range(20)]),
+        className="p-4",
+        id="root",
+    )
+
+
+def test_render_work():
+    """An everyday page costs no more than 1.5x the work written in ``WORK``."""
+    page = _everyday_page()
+    page.__render__(pretty=False)  # caches are filled before the count
+    instruction = sys.monitoring.events.INSTRUCTION
+    now = {
+        "build": _count(instruction, _everyday_page),
+        "render": _count(instruction, lambda: page.__render__(pretty=False)),
+    }
+    slower = [step for step in WORK if now[step] > 1.5 * WORK[step]]
+    assert not slower, (
+        f"{slower} runs more than 1.5x the instructions of {WORK}. If the change "
+        f"needs that work, write the new count into WORK: {now}"
+    )
 
 
 # Inputs whose naive scope checks walk the whole stack once per tag.
