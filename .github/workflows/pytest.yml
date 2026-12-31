@@ -47,6 +47,12 @@ jobs:
           npx --prefix tests/browser playwright install --with-deps chromium
       - name: Run pytest
         run: poetry run pytest tests/ -q -rs
+      # Last, so no test above sees ux-channel. The commit is the one that ux-compose pins.
+      - name: Tests that need ux-channel
+        run: |
+          poetry run python -m pip install -q "ux-channel @ git+https://github.com/bitplorer/ux-channel.git@f207b12b84c0578795210e6ec269f560040a0afc#subdirectory=python"
+          poetry run python -c "import ux_channel"  # without it they would skip
+          poetry run pytest tests/02_document_plugins/test_package_static.py -q -rs
 
   quality:
     # Lint/type steps of scripts/quality.sh. black is deliberately left out:

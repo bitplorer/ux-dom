@@ -18,9 +18,4 @@ $PY -m mypy src/ux_dom --ignore-missing-imports
 echo "== pytest =="
 $PY -m pytest tests/ -q --tb=line
 
-if $PY -c "import pytest_cov" 2>/dev/null; then
-  echo "== coverage =="
-  $PY -m pytest tests/ -q --tb=no --cov=ux_dom --cov-report=term-missing:skip-covered || true
-fi
-
 echo "quality OK"
