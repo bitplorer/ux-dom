@@ -16,10 +16,10 @@ cd <checkout>
 pip install -e ".[fastapi]"
 ```
 
-Published form (when uploaded):
+From GitHub (the packages are not on PyPI yet):
 
 ```bash
-pip install 'ux-dom[fastapi]'
+pip install "ux-dom[fastapi] @ git+https://github.com/bitplorer/ux-dom.git"
 ```
 
 ## Extras

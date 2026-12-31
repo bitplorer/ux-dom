@@ -36,7 +36,7 @@ ux-compose   PRODUCT    create-app · build · serve · deploy
 ## Day-1 (product app)
 
 ```bash
-pip install ux-compose ux-dom
+pip install "ux-compose[serve] @ git+https://github.com/bitplorer/ux-compose.git"
 uxcompose create-app myapp && cd myapp
 uxcompose build
 uxcompose serve dev app:asgi --port 8080

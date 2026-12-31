@@ -2,7 +2,7 @@
 
 ## Principle
 
-**If a library is installed with the app (`pip install ux-dom` / `uxchannel`),
+**If a library is installed with the app (ux-dom, ux-channel),
 do not keep a second copy under `assets/`.**
 
 | Approach | Verdict |
@@ -18,7 +18,7 @@ uxchannel already does this: package `static/` → mount `/ux-channel/static/*` 
 ## How it works
 
 ```text
-pip install ux-dom └── site-packages/ux_dom/scripts/x_element.js   ← only copy
+ux-dom └── site-packages/ux_dom/scripts/x_element.js   ← only copy
 
 Document.use(XElement())
   ├── document: <script src="/ux-dom/static/x_element.js">

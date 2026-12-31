@@ -8,7 +8,7 @@ Product lifecycle is **ux-compose**. This page is the render-layer walkthrough.
 ## 1. Product path (recommended)
 
 ```bash
-pip install ux-compose ux-dom
+pip install "ux-compose[serve] @ git+https://github.com/bitplorer/ux-compose.git"
 uxcompose create-app hello --host auto --level auto
 cd hello
 uxcompose build

@@ -3,7 +3,7 @@
 ## Version
 
 - Source tree: **0.2.0** (`ux_dom.__version__`, `pyproject.toml`)
-- PyPI may lag; install from this source until the cut is published.
+- Not on PyPI yet; install from GitHub until the cut is published.
 
 ## Build & publish (maintainers)
 
@@ -17,13 +17,13 @@ twine check dist/*
 ## Extras consumers should install
 
 ```bash
-pip install "ux-dom[fastapi]"       # FastAPI + Starlette responses
+pip install "ux-dom[fastapi] @ git+https://github.com/bitplorer/ux-dom.git"   # FastAPI + Starlette responses
 ```
 
 Server, Tailwind and scaffold come from ux-compose, not from ux-dom extras:
 
 ```bash
-pip install ux-compose
+pip install "ux-compose[serve] @ git+https://github.com/bitplorer/ux-compose.git"
 ```
 
 ## Typed package

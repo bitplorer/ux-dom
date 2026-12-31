@@ -34,7 +34,7 @@ Product apps: **[ux-compose](https://github.com/bitplorer/ux-compose)** —
 
 ```bash
 python3.14 -m venv .venv && source .venv/bin/activate
-pip install ux-dom
+pip install "ux-dom @ git+https://github.com/bitplorer/ux-dom.git"   # not on PyPI yet
 ```
 
 ```python
@@ -63,7 +63,7 @@ uxdom doctor
 ## 3. Five minutes — product app (not this CLI)
 
 ```bash
-pip install ux-compose ux-dom
+pip install "ux-compose[serve] @ git+https://github.com/bitplorer/ux-compose.git"
 uxcompose create-app myapp && cd myapp
 uxcompose build
 uxcompose serve dev app:asgi --port 8080

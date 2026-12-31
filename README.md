@@ -36,10 +36,12 @@ This layer **renders**. It does not own Intent, Caps, Result ops, product state 
 
 ## Install
 
+Install from GitHub: the packages are not on PyPI yet.
+
 ```bash
-pip install ux-dom
+pip install "ux-dom @ git+https://github.com/bitplorer/ux-dom.git"
 # extra:
-pip install "ux-dom[fastapi]"      # FastAPI + Starlette (ux_dom.response.starlette, install_safe_static)
+pip install "ux-dom[fastapi] @ git+https://github.com/bitplorer/ux-dom.git"      # FastAPI + Starlette (ux_dom.response.starlette, install_safe_static)
 ```
 
 From this tree:
