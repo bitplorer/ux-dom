@@ -27,7 +27,7 @@ There is **no second copy** under `assets/`.
 Copying into `assets/` would mean:
 
 - two files to keep in sync  
-- upgrades (`pip install -U ux_dom`) leave a **stale** `assets/js/x_element.js`  
+- upgrades of ux-dom leave a **stale** `assets/js/x_element.js`  
 
 ## What *does* go in `assets/`?
 

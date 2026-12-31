@@ -85,14 +85,16 @@ class UxChannelRuntime:
         """
         import importlib
 
-        from ux_dom.plugins.package_static import ux_channel_static
+        from ux_dom.plugins.package_static import (
+            UX_CHANNEL_INSTALL,
+            ux_channel_static,
+        )
 
         try:
             importlib.import_module("ux_channel")
         except ImportError as e:
             raise ImportError(
-                "UxChannelRuntime requires ux-channel "
-                "(pip install 'ux-channel>=0.1.0')"
+                f"UxChannelRuntime requires ux-channel ({UX_CHANNEL_INSTALL})"
             ) from e
         self._inner = ux_channel_static(path=path, bridge=bridge, inspector=inspector)
         self.path = path

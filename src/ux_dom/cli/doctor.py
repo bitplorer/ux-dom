@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
+from ux_dom.plugins.package_static import UX_CHANNEL_INSTALL
+
 
 # CSS compile is product DX: this CLI neither probes nor runs Tailwind, so it
 # is a footer note, not a check (reports show only checks that can fail, #73).
@@ -115,15 +117,13 @@ def run_doctor(*, cwd: Optional[Path] = None) -> DoctorReport:
         report.checks.append(Check("x_element.js", False, str(e), "error"))
 
     # Optional deps
-    for mod, extra in [
-        ("fastapi", "fastapi"),
-    ]:
+    for mod in ["fastapi"]:
         spec = importlib.util.find_spec(mod)
         report.checks.append(
             Check(
                 f"dep:{mod}",
                 spec is not None,
-                "installed" if spec else f"missing — pip install 'ux-dom[{extra}]'",
+                "installed" if spec else f"missing — pip install {mod}",
                 "warn" if spec is None else "info",
             )
         )
@@ -140,7 +140,7 @@ def run_doctor(*, cwd: Optional[Path] = None) -> DoctorReport:
         ch_detail = (
             f"installed but import failed — {type(e).__name__}: {e}"
             if importlib.util.find_spec("ux_channel") is not None
-            else "not installed (optional) — pip install 'ux-channel>=0.1.0'"
+            else f"not installed (optional) — {UX_CHANNEL_INSTALL}"
         )
     report.checks.append(
         Check("ux-channel", ch_ok, str(ch_detail), "info" if ch_ok else "warn")

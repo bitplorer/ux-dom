@@ -20,6 +20,7 @@
     "ux_dom.plugins.runtime"
    ],
    "module_level": [
+    "ux_dom.cli.doctor",
     "ux_dom.plugins"
    ],
    "type_checking": []
@@ -51,6 +52,7 @@
    "Inject",
    "PackageStaticContribution",
    "PackagedFile",
+   "UX_CHANNEL_INSTALL",
    "static_from_package",
    "ux_channel_static"
   ],

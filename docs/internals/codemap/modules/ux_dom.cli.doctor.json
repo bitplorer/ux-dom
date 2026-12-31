@@ -47,7 +47,9 @@
     "ux_dom",
     "ux_dom.scripts"
    ],
-   "module_level": [],
+   "module_level": [
+    "ux_dom.plugins.package_static"
+   ],
    "type_checking": []
   },
   "is_public": true,
